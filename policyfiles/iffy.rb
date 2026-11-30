@@ -97,9 +97,20 @@ default['ufw']['allow'] = [
 # only writes this config.yaml. `node-ip` pins the node to its LAN IPv4
 # (192.168.1.111 on enp5s0; must stay stable, i.e. a router DHCP reservation), as
 # every cerberus node does, so k3s doesn't also pick up a rotating DHCPv6 address
-# as a secondary node IP. No node labels yet: no tier has been chosen for iffy.
+# as a secondary node IP.
+#
+# iffy hosts tdg5/jig's planning runs (tdg5/infrastructure's
+# workerpool-jig-plan-workers-iffy.yaml), so it is a dedicated jig-worker node
+# like shadow-worker-1: the taint keeps everything but that pool, atelet and the
+# DaemonSets that tolerate it off the node. The self-set `jig-worker=plan` label
+# keeps the cluster's `k3s-agent` Plan off it from registration; the operator
+# then sets `node-restriction.kubernetes.io/jig-worker=plan` by `kubectl label`
+# (a kubelet cannot set or remove that one itself), which places atelet here
+# and lets the dedicated `k3s-jig-worker` Plan upgrade the node.
 default['k3s']['config'] = {
   'node-ip' => '192.168.1.111',
+  'node-label' => ['jig-worker=plan'],
+  'node-taint' => ['jig-worker=plan:NoSchedule'],
 }
 
 # Gate k3s-agent startup on every cluster-storage disk being mounted, so a
