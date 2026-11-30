@@ -86,9 +86,20 @@ default['ufw']['allow'] = [
 # crackbook: an older 4C/8T, 16 GiB worker that heavier workloads should avoid
 # in favour of the primary-tier nodes. No required_mounts: zelle carries no
 # cluster storage.
+#
+# zelle is reserved for a dev jig setup that runs jig's cluster tests, so it is
+# a dedicated jig-worker node like iffy (`plan`) and shadow-worker-1 (`phave`):
+# the taint keeps everything but what tolerates `jig-worker=dev` off the node.
+# The self-set `jig-worker=dev` label keeps the cluster's `k3s-agent` Plan off
+# it from registration. Until the operator sets
+# `node-restriction.kubernetes.io/jig-worker=dev` by `kubectl label` and
+# tdg5/infrastructure's `k3s-jig-worker` Plan tolerates this taint, no Plan
+# upgrades zelle. k3s applies labels and taints only at registration, so a
+# change here needs `kubectl` on the live node too.
 default['k3s']['config'] = {
   'node-ip' => '192.168.1.89',
-  'node-label' => ['node-tier=light'],
+  'node-label' => ['jig-worker=dev', 'node-tier=light'],
+  'node-taint' => ['jig-worker=dev:NoSchedule'],
 }
 
 # Files sourced from the generated ~/.bashrc. The template guards each with
