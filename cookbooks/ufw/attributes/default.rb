@@ -15,6 +15,13 @@ default['ufw']['allow_from'] = []
 
 # Inbound allow rules, applied in order. SSH MUST be first so that enabling the
 # firewall never severs the management connection.
+#
+# A policyfile's `default['ufw']['allow']` does NOT replace this list: Chef
+# unions arrays set at default precedence, so every node gets these rules plus
+# its policy's. Keep this to the rules every node needs; a node-specific port
+# (e.g. NFSv4's 2049, zendesk only) goes in that node's policy. The recipe only
+# adds rules, so taking one out of here leaves it on converged nodes until it is
+# deleted by hand (`ufw delete allow from <cidr> to any port <port> proto <proto>`).
 default['ufw']['allow'] = [
   { 'port' => 22,    'proto' => 'tcp', 'comment' => 'SSH from LAN' },
   { 'port' => 8472,  'proto' => 'udp', 'comment' => 'k3s flannel VXLAN' },
@@ -22,5 +29,4 @@ default['ufw']['allow'] = [
   { 'port' => 9100,  'proto' => 'tcp', 'comment' => 'k3s node-exporter scrape' },
   { 'port' => 7946,  'proto' => 'tcp', 'comment' => 'MetalLB memberlist' },
   { 'port' => 7946,  'proto' => 'udp', 'comment' => 'MetalLB memberlist' },
-  { 'port' => 2049,  'proto' => 'tcp', 'comment' => 'NFSv4 from LAN' },
 ]

@@ -111,7 +111,7 @@ cluster_storage_volumes = [
 default['cluster_storage']['volumes'] = cluster_storage_volumes
 
 # Export ONLY the nfs subtree to the LAN/cluster for RWX persistent volumes.
-# NFSv4 clients reach this on port 2049 (already opened in the ufw cookbook).
+# NFSv4 clients reach this on port 2049, opened by the ufw allow list below.
 default['nfs_server']['exports'] = [
   {
     'path' => '/srv/cluster-storage/nfs',
@@ -125,7 +125,8 @@ default['nfs_server']['exports'] = [
 default['ufw']['forward_policy'] = 'ACCEPT'
 default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 
-# Override the cookbook default allow list so SSH is reachable from the internet:
+# Extend the cookbook default allow list (Chef unions the two) so SSH is
+# reachable from the internet and NFSv4 from the LAN:
 # the router forwards external 61922 -> this host:22, and the forwarded packet
 # keeps the remote client's public source IP, so a LAN-scoped rule would drop it.
 # SSH therefore uses `from => 'any'`; everything else stays LAN-scoped. Password

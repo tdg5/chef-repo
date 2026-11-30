@@ -62,7 +62,9 @@ cluster_storage_volumes = [
   # (40,707 power-on hours by 2026-11-29), so it must never hold the only copy of
   # anything. Formerly proxima's LUKS disk; its keys were erased and the stale
   # LUKS partition was wiped before the first converge, since the cookbook skips
-  # partitioning whenever -part1 already exists. No pre-created subdirs.
+  # partitioning whenever -part1 already exists. Backs the `local-path-bulk`
+  # StorageClass on iffy (tdg5/infrastructure's local-path-bulk values.yaml); the
+  # provisioner creates per-PVC dirs at the mount root, so no pre-created subdirs.
   {
     'by_id' => 'ata-WDC_WD20EARS-00MVWB0_WD-WMAZA2144628',
     'uuid' => 'b2e84055-0b98-44c5-ae3d-334e157205d8',
@@ -77,12 +79,12 @@ default['cluster_storage']['volumes'] = cluster_storage_volumes
 default['ufw']['forward_policy'] = 'ACCEPT'
 default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 
-# iffy serves no NFS, so drop the NFSv4 rule from the default allow list; SSH is
-# LAN-only (no router forward). node-exporter (9100) is needed from the LAN, not
-# just the pod CIDR: Prometheus scrapes the hostNetwork node-exporter at the
-# node's host IP, which flannel masquerades to a 192.168.1.x source. MetalLB's
-# hostNetwork speakers gossip over memberlist on 7946 (UDP probes, TCP
-# push/pull), LAN-scoped.
+# The ufw cookbook's default allow list (which Chef unions with this one) leaves
+# NFSv4 closed, and iffy serves no NFS. SSH is LAN-only (no router forward).
+# node-exporter (9100) is needed from the LAN, not just the pod CIDR: Prometheus
+# scrapes the hostNetwork node-exporter at the node's host IP, which flannel
+# masquerades to a 192.168.1.x source. MetalLB's hostNetwork speakers gossip over
+# memberlist on 7946 (UDP probes, TCP push/pull), LAN-scoped.
 default['ufw']['allow'] = [
   { 'port' => 22,    'proto' => 'tcp', 'comment' => 'SSH from LAN' },
   { 'port' => 8472,  'proto' => 'udp', 'comment' => 'k3s flannel VXLAN' },
