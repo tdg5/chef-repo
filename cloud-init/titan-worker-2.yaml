@@ -23,7 +23,7 @@
 #
 # Then:
 #   multipass exec titan-worker-2 -- sudo -iu tdg5    # or ssh tdg5@192.168.1.93
-#   sudo ~/src/chef-repo/bin/init-ubuntu.sh
+#   sudo ~/src/tdg5/chef-repo/bin/init-ubuntu.sh
 
 hostname: titan-worker-2
 

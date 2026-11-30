@@ -33,17 +33,22 @@ for PKG in build-essential curl git; do
   $(dpkg -s $PKG > /dev/null 2>&1) || apt-get install -y $PKG
 done
 
-for USER_DIR in $HOME/src; do
-  [ -d $USER_DIR ] || mkdir -p $USER_DIR
-done
+# Clone into the sudo user's home, not $HOME: sudo-rs (Ubuntu's default sudo
+# since 25.10) sets HOME to root's, which used to leave a stray clone in
+# /root/src. Cloning as the user keeps the checkout owned by them.
+ACTUAL_USER_HOME="$(getent passwd "$ACTUAL_USER" | cut -d: -f6)"
 
-CHEF_REPO_PATH="$HOME/src/chef-repo"
+if [ -z "$ACTUAL_USER_HOME" ]; then
+  echo "Couldn't determine home directory of $ACTUAL_USER; aborting" 1>&2
+  exit 4
+fi
 
-[ -d "$CHEF_REPO_PATH" ] || git clone --recursive https://github.com/tdg5/chef-repo.git "$CHEF_REPO_PATH"
+CHEF_REPO_PATH="$ACTUAL_USER_HOME/src/tdg5/chef-repo"
 
-for USER_DIR in $HOME/src; do
-  $(ls -altrd $USER_DIR | grep -q "$ACTUAL_USER $ACTUAL_USER") || chown -R $ACTUAL_USER:$ACTUAL_USER $USER_DIR
-done
+if [ ! -d "$CHEF_REPO_PATH" ]; then
+  sudo -u "$ACTUAL_USER" mkdir -p "$(dirname "$CHEF_REPO_PATH")"
+  sudo -u "$ACTUAL_USER" git clone --recursive https://github.com/tdg5/chef-repo.git "$CHEF_REPO_PATH"
+fi
 
 cd "$CHEF_REPO_PATH"
 

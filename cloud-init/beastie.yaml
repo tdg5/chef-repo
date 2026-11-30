@@ -14,7 +14,7 @@
 #
 # Then:
 #   multipass shell beastie            # lands you as tdg5
-#   sudo ~/src/chef-repo/bin/init-ubuntu.sh
+#   sudo ~/src/tdg5/chef-repo/bin/init-ubuntu.sh
 
 hostname: beastie
 

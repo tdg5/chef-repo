@@ -17,7 +17,7 @@
 #
 # Then:
 #   multipass exec atlas -- sudo -iu danny
-#   sudo ~/src/chef-repo/bin/init-ubuntu.sh
+#   sudo ~/src/tdg5/chef-repo/bin/init-ubuntu.sh
 
 hostname: atlas
 
