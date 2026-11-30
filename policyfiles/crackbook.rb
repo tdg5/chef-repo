@@ -59,8 +59,9 @@ default['root_user'] = {
 default['ufw']['forward_policy'] = 'ACCEPT'
 default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 
-# crackbook serves no NFS and carries no cluster storage, so drop the NFSv4 rule
-# from the default allow list; keep SSH first plus the k3s flannel/kubelet ports.
+# crackbook serves no NFS and carries no cluster storage. The ufw cookbook's
+# default allow list (which Chef unions with this one) leaves NFSv4 closed; keep
+# SSH first plus the k3s flannel/kubelet ports.
 # node-exporter (9100) is needed from the LAN, not just the pod CIDR: Prometheus
 # scrapes the hostNetwork node-exporter at this node's host IP, which flannel
 # masquerades, so the scrape arrives from a 192.168.1.x source rather than a

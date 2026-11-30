@@ -3,5 +3,6 @@
 # so the cookbook is a no-op until exports are declared.
 #
 # Avoid no_root_squash unless a provisioner requires it (security). NFSv4
-# clients reach these on port 2049 only (already opened in the ufw cookbook).
+# clients reach these on port 2049 only, which the node's policy must open in
+# `default['ufw']['allow']` (the ufw cookbook's default list leaves it closed).
 default['nfs_server']['exports'] = []
