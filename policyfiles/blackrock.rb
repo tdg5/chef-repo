@@ -17,7 +17,7 @@ cookbook 'ufw', path: '../cookbooks/ufw'
 cookbook 'vim_plugins', path: '../cookbooks/vim_plugins'
 cookbook 'vim_wrapper', path: '../cookbooks/vim_wrapper'
 
-# A bare-metal cerberus worker: an HP Pavilion dv7 (2011) laptop with an
+# A bare-metal cerberus light worker: an HP Pavilion dv7 (2011) laptop with an
 # i7-2630QM (4C/8T, Sandy Bridge) and 16 GiB of DDR3. Ubuntu 26.04 on its
 # 240 GB Intel 530 SSD, with the root LV grown across the whole PV; its second
 # bay's 750 GB HDD is cluster scratch storage.
@@ -104,23 +104,13 @@ default['ufw']['allow'] = [
 # only writes this config.yaml. `node-ip` pins the node to its LAN IPv4
 # (192.168.1.129 on eno1, MAC 2c:27:d7:b3:49:a1; must stay stable, i.e. a router
 # DHCP reservation), as every cerberus node does, so k3s doesn't also pick up a
-# rotating DHCPv6 address as a secondary node IP. `node-tier=light`, like zelle:
-# an older 4C/8T, 16 GiB worker that heavier workloads should avoid in favour of
-# the primary-tier nodes.
-#
-# blackrock joins iffy in hosting tdg5/jig's planning runs, so it is a dedicated
-# jig-worker node: the taint keeps everything but what tolerates
-# `jig-worker=plan` off the node. The self-set `jig-worker=plan` label keeps the
-# cluster's `k3s-agent` Plan off it from registration; the operator then sets
-# `node-restriction.kubernetes.io/jig-worker=plan` by `kubectl label` (a kubelet
-# cannot set or remove that one itself), which places atelet here and lets the
-# dedicated `k3s-jig-worker` Plan upgrade the node. k3s applies labels and
-# taints only at registration, so a change here needs `kubectl` on the live node
-# too.
+# rotating DHCPv6 address as a secondary node IP. `node-tier=light`, like
+# crackbook: a general, untainted worker for always-on, low-CPU services (its
+# clock is capped, below), which heavier workloads should avoid in favour of the
+# primary-tier nodes.
 default['k3s']['config'] = {
   'node-ip' => '192.168.1.129',
-  'node-label' => ['jig-worker=plan', 'node-tier=light'],
-  'node-taint' => ['jig-worker=plan:NoSchedule'],
+  'node-label' => ['node-tier=light'],
 }
 
 # Gate k3s-agent startup on every cluster-storage disk being mounted, so a
