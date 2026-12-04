@@ -2,8 +2,8 @@
 # laptop run headless on AC power as a light k3s agent on cerberus. Its battery
 # is dead, its fans are driven by the laptop's own embedded controller and its
 # NIC is the onboard Realtek RTL8111. It needs the lid override, the unused
-# Broadcom Wi-Fi kept off, its discrete Radeon held powered down, and its CPU
-# clock capped for its weak cooling. The k3s join + node-token stay manual.
+# Broadcom Wi-Fi kept off and its discrete Radeon held powered down. The k3s
+# join + node-token stay manual.
 
 root_username = node['root_user']['username']
 root_group = node['root_user']['group']
@@ -70,36 +70,22 @@ execute 'blackrock update-initramfs' do
   action :nothing
 end
 
-# --- CPU frequency cap: the cooling cannot carry full load ---------------------
-# The EC fan runs and ramps, but the heatsink cannot shed the i7-2630QM's heat:
-# with all 8 threads busy the package passed 93°C in 40 s at stock (turbo) and
-# sat at ~94°C at 2.0 GHz with turbo off, with the firmware already throttling,
-# 5°C under the ACPI critical trip (99°C, which shuts the box down). RAPL power
-# limits are locked by the BIOS, so cap the clock instead: turbo off and
-# scaling_max_freq pinned to node['blackrock']['cpu_max_freq_khz'] on every
-# boot. Raise it (or drop it) once the heatsink is cleaned and repasted.
-max_freq_khz = node['blackrock']['cpu_max_freq_khz']
+# --- Remove the retired CPU frequency cap ------------------------------------
+# Before its heatsink was cleaned and repasted, the cooling could not carry full
+# load, so a blackrock-cpu-cap unit held turbo off and the clock at 1.6 GHz. On
+# 2026-12-04, after the repaste, all 8 threads at full turbo for 5 minutes
+# plateaued at ~75°C (2.5-2.6 GHz), well under the 99°C ACPI critical trip, so
+# the cap is gone. Stop and remove the unit, and lift its runtime settings now
+# rather than waiting for a reboot, since its oneshot leaves them in place.
+service 'blackrock-cpu-cap' do
+  action [:stop, :disable]
+  only_if { ::File.exist?('/etc/systemd/system/blackrock-cpu-cap.service') }
+end
 
 file '/etc/systemd/system/blackrock-cpu-cap.service' do
-  content <<~UNIT
-    # Managed by Chef (node-specific::blackrock).
-    [Unit]
-    Description=blackrock CPU cap (turbo off, max #{max_freq_khz} kHz) for its weak cooling
-
-    [Service]
-    Type=oneshot
-    RemainAfterExit=yes
-    ExecStart=/bin/sh -c 'echo 1 > /sys/devices/system/cpu/intel_pstate/no_turbo'
-    ExecStart=/bin/sh -c 'for f in /sys/devices/system/cpu/cpu*/cpufreq/scaling_max_freq; do echo #{max_freq_khz} > "$$f"; done'
-
-    [Install]
-    WantedBy=multi-user.target
-  UNIT
-  mode '0644'
-  owner root_username
-  group root_group
+  action :delete
   notifies :run, 'execute[blackrock daemon-reload]', :immediately
-  notifies :restart, 'service[blackrock-cpu-cap]', :delayed
+  notifies :run, 'execute[blackrock lift cpu cap]', :immediately
 end
 
 execute 'blackrock daemon-reload' do
@@ -107,6 +93,10 @@ execute 'blackrock daemon-reload' do
   action :nothing
 end
 
-service 'blackrock-cpu-cap' do
-  action [:enable, :start]
+execute 'blackrock lift cpu cap' do
+  command <<~SH
+    echo 0 > /sys/devices/system/cpu/intel_pstate/no_turbo
+    for d in /sys/devices/system/cpu/cpu*/cpufreq; do cat "$d/cpuinfo_max_freq" > "$d/scaling_max_freq"; done
+  SH
+  action :nothing
 end

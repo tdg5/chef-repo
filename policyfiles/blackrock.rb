@@ -39,7 +39,7 @@ run_list(
   'kube-prep',
   'cluster-storage',
   # Laptop host prep: ignore the lid switch, keep the Broadcom Wi-Fi off and the
-  # discrete Radeon in runtime power-off, and cap the CPU clock for its cooling.
+  # discrete Radeon in runtime power-off.
   'node-specific::blackrock',
   'k3s::agent'
 )
@@ -105,9 +105,8 @@ default['ufw']['allow'] = [
 # (192.168.1.129 on eno1, MAC 2c:27:d7:b3:49:a1; must stay stable, i.e. a router
 # DHCP reservation), as every cerberus node does, so k3s doesn't also pick up a
 # rotating DHCPv6 address as a secondary node IP. `node-tier=light`, like
-# crackbook: a general, untainted worker for always-on, low-CPU services (its
-# clock is capped, below), which heavier workloads should avoid in favour of the
-# primary-tier nodes.
+# crackbook: a general, untainted worker for always-on, low-CPU services, which
+# heavier workloads should avoid in favour of the primary-tier nodes.
 default['k3s']['config'] = {
   'node-ip' => '192.168.1.129',
   'node-label' => ['node-tier=light'],
@@ -118,13 +117,6 @@ default['k3s']['config'] = {
 # root-fs fallback dir for a local/local-path volume.
 default['k3s']['required_mounts'] =
   cluster_storage_volumes.map { |vol| vol['mount_point'] }
-
-# node-specific::blackrock caps the CPU (turbo off) at this clock, as its cooling
-# cannot carry full load. Measured with all 8 threads busy for 5 minutes on
-# 2026-12-01: 1.4 GHz holds ~71°C, 1.6 GHz ~81°C, and 2.0 GHz climbs to ~94°C
-# with the firmware throttling, against a 99°C ACPI critical (shutdown) trip.
-# Revisit after the heatsink is cleaned and repasted.
-default['blackrock']['cpu_max_freq_khz'] = 1_600_000
 
 # Files sourced from the generated ~/.bashrc. The template guards each with
 # `[ -e <path> ]`, so entries whose file is absent are simply skipped.
