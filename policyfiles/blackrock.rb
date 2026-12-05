@@ -38,8 +38,8 @@ run_list(
   'ufw',
   'kube-prep',
   'cluster-storage',
-  # Laptop host prep: ignore the lid switch, keep the Broadcom Wi-Fi off and the
-  # discrete Radeon in runtime power-off.
+  # Laptop host prep: the USB LAN adapter, ignore the lid switch, keep the
+  # Broadcom Wi-Fi off and the discrete Radeon in runtime power-off.
   'node-specific::blackrock',
   'k3s::agent'
 )
@@ -102,13 +102,16 @@ default['ufw']['allow'] = [
 # Declarative k3s node config. The server URL + secret token stay in the
 # manually-created k3s-agent.service.env; until k3s is installed, the k3s cookbook
 # only writes this config.yaml. `node-ip` pins the node to its LAN IPv4
-# (192.168.1.129 on eno1, MAC 2c:27:d7:b3:49:a1; must stay stable, i.e. a router
-# DHCP reservation), as every cerberus node does, so k3s doesn't also pick up a
-# rotating DHCPv6 address as a secondary node IP. `node-tier=light`, like
-# crackbook: a general, untainted worker for always-on, low-CPU services, which
-# heavier workloads should avoid in favour of the primary-tier nodes.
+# (192.168.1.184 on the USB adapter enx9c69d32871ea, MAC 9c:69:d3:28:71:ea; must
+# stay stable, i.e. a router DHCP reservation), as every cerberus node does, so
+# k3s doesn't also pick up a rotating DHCPv6 address as a secondary node IP.
+# flannel follows node-ip's interface. The onboard eno1 (192.168.1.129) was the
+# node IP until 2026-12-05 and is being retired (see node-specific::blackrock).
+# `node-tier=light`, like crackbook: a general, untainted worker for always-on,
+# low-CPU services, which heavier workloads should avoid in favour of the
+# primary-tier nodes.
 default['k3s']['config'] = {
-  'node-ip' => '192.168.1.129',
+  'node-ip' => '192.168.1.184',
   'node-label' => ['node-tier=light'],
 }
 

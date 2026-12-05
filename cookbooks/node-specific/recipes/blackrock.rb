@@ -1,12 +1,51 @@
 # Node-specific host prep for `blackrock` -- an HP Pavilion dv7 (2011, i7-2630QM)
 # laptop run headless on AC power as a light k3s agent on cerberus. Its battery
 # is dead, its fans are driven by the laptop's own embedded controller and its
-# NIC is the onboard Realtek RTL8111. It needs the lid override, the unused
-# Broadcom Wi-Fi kept off and its discrete Radeon held powered down. The k3s
-# join + node-token stay manual.
+# LAN is a USB ASIX AX88179 gigabit adapter, not the onboard Realtek RTL8111. It
+# needs the USB adapter configured, the lid override, the unused Broadcom Wi-Fi
+# kept off and its discrete Radeon held powered down. The k3s join + node-token
+# stay manual.
 
 root_username = node['root_user']['username']
 root_group = node['root_user']['group']
+
+# --- LAN on the USB adapter ---------------------------------------------------
+# The k3s node IP is 192.168.1.184, the router's DHCP reservation for the USB
+# adapter (MAC 9c:69:d3:28:71:ea; its kernel name enx9c69d32871ea is derived
+# from that MAC, so it is stable). Without this file the adapter only got an
+# address from dracut's catch-all zzzz-dracut-default.network. The onboard eno1
+# (192.168.1.129, configured by subiquity's 00-installer-config.yaml) is being
+# disconnected: it is marked optional so systemd-networkd-wait-online doesn't
+# stall boot waiting for a link with no cable, and the USB adapter's DHCP routes
+# get a lower metric than eno1's (100) so it carries traffic while both are up.
+file '/etc/netplan/60-blackrock-usb-lan.yaml' do
+  content <<~YAML
+    # Managed by Chef (node-specific::blackrock).
+    network:
+      version: 2
+      ethernets:
+        eno1:
+          optional: true
+        enx9c69d32871ea:
+          dhcp4: true
+          dhcp4-overrides:
+            route-metric: 50
+  YAML
+  mode '0600'
+  owner root_username
+  group root_group
+  notifies :run, 'execute[blackrock netplan reconfigure]', :immediately
+end
+
+# Regenerate the networkd units and reconfigure only the USB adapter, rather
+# than `netplan apply`, which touches every interface on a live k3s node. The
+# DHCP reservation already gives it the same address, so this only reorders the
+# routes. Runs immediately so the network is settled before k3s::agent restarts
+# on the new node-ip.
+execute 'blackrock netplan reconfigure' do
+  command 'netplan generate && networkctl reload && networkctl reconfigure enx9c69d32871ea'
+  action :nothing
+end
 
 # --- Never suspend on lid close -----------------------------------------------
 # Written as a logind drop-in rather than rewriting the shipped logind.conf; all
