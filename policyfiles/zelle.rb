@@ -37,7 +37,8 @@ run_list(
   'config::sshd',
   'ufw',
   'kube-prep',
-  # Laptop host prep: ignore the lid switch so closing it never suspends the node.
+  # Laptop host prep: the USB LAN adapter, and ignore the lid switch so closing
+  # it never suspends the node.
   'node-specific::zelle',
   'k3s::agent'
 )
@@ -80,9 +81,11 @@ default['ufw']['allow'] = [
 # Declarative k3s node config. The server URL + secret token stay in the
 # manually-created k3s-agent.service.env; until k3s is installed, the k3s cookbook
 # only writes this config.yaml. `node-ip` pins the node to its LAN IPv4
-# (192.168.1.89 on enp4s0f2, MAC 00:90:f5:e9:ea:a1; must stay stable, i.e. a
-# router DHCP reservation), as every cerberus node does, so k3s doesn't also pick
-# up a rotating DHCPv6 address as a secondary node IP. `node-tier=light`, like
+# (192.168.1.122 on the USB adapter enx9c69d3bdb872, MAC 9c:69:d3:bd:b8:72; must
+# stay stable, i.e. a router DHCP reservation), as every cerberus node does, so
+# k3s doesn't also pick up a rotating DHCPv6 address as a secondary node IP.
+# flannel follows node-ip's interface. The onboard enp4s0f2 (192.168.1.89) was
+# the node IP until 2026-12-05 and is retired (see node-specific::zelle). `node-tier=light`, like
 # crackbook: an older 4C/8T, 16 GiB worker that heavier workloads should avoid
 # in favour of the primary-tier nodes. No required_mounts: zelle carries no
 # cluster storage.
@@ -97,7 +100,7 @@ default['ufw']['allow'] = [
 # upgrades zelle. k3s applies labels and taints only at registration, so a
 # change here needs `kubectl` on the live node too.
 default['k3s']['config'] = {
-  'node-ip' => '192.168.1.89',
+  'node-ip' => '192.168.1.122',
   'node-label' => ['jig-worker=dev', 'node-tier=light'],
   'node-taint' => ['jig-worker=dev:NoSchedule'],
 }
