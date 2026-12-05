@@ -3,8 +3,8 @@
 # is dead, its fans are driven by the laptop's own embedded controller and its
 # LAN is a USB ASIX AX88179 gigabit adapter, not the onboard Realtek RTL8111. It
 # needs the USB adapter configured, the lid override, the unused Broadcom Wi-Fi
-# kept off and its discrete Radeon held powered down. The k3s join + node-token
-# stay manual.
+# kept off, its discrete Radeon held powered down and its console blanked. The
+# k3s join + node-token stay manual.
 
 root_username = node['root_user']['username']
 root_group = node['root_user']['group']
@@ -137,5 +137,23 @@ execute 'blackrock lift cpu cap' do
     echo 0 > /sys/devices/system/cpu/intel_pstate/no_turbo
     for d in /sys/devices/system/cpu/cpu*/cpufreq; do cat "$d/cpuinfo_max_freq" > "$d/scaling_max_freq"; done
   SH
+  action :nothing
+end
+
+# --- Console blanking via kernel cmdline --------------------------------------
+# Blank the internal panel; the node runs headless, and with the lid ignored
+# nothing else ever turns the panel or its backlight off.
+# Ubuntu sources /etc/default/grub.d/*.cfg from /etc/default/grub.
+file '/etc/default/grub.d/99-blackrock.cfg' do
+  content %(# Managed by Chef (node-specific::blackrock).\n) +
+          %(GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT consoleblank=#{node['blackrock']['consoleblank']}"\n)
+  mode '0644'
+  owner root_username
+  group root_group
+  notifies :run, 'execute[blackrock update-grub]', :immediately
+end
+
+execute 'blackrock update-grub' do
+  command 'update-grub'
   action :nothing
 end

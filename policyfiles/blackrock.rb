@@ -39,7 +39,8 @@ run_list(
   'kube-prep',
   'cluster-storage',
   # Laptop host prep: the USB LAN adapter, ignore the lid switch, keep the
-  # Broadcom Wi-Fi off and the discrete Radeon in runtime power-off.
+  # Broadcom Wi-Fi off, the discrete Radeon in runtime power-off and the
+  # console blanked so the panel turns off.
   'node-specific::blackrock',
   'k3s::agent'
 )
@@ -120,6 +121,10 @@ default['k3s']['config'] = {
 # root-fs fallback dir for a local/local-path volume.
 default['k3s']['required_mounts'] =
   cluster_storage_volumes.map { |vol| vol['mount_point'] }
+
+# consoleblank timeout (seconds) appended to the kernel cmdline; blanks the
+# internal panel since the node runs headless.
+default['blackrock']['consoleblank'] = 60
 
 # Files sourced from the generated ~/.bashrc. The template guards each with
 # `[ -e <path> ]`, so entries whose file is absent are simply skipped.
