@@ -37,8 +37,8 @@ run_list(
   'config::sshd',
   'ufw',
   'kube-prep',
-  # Laptop host prep: the USB LAN adapter, and ignore the lid switch so closing
-  # it never suspends the node.
+  # Laptop host prep: the USB LAN adapter, ignore the lid switch so closing it
+  # never suspends the node, and blank the console so the panel turns off.
   'node-specific::zelle',
   'k3s::agent'
 )
@@ -104,6 +104,10 @@ default['k3s']['config'] = {
   'node-label' => ['jig-worker=dev', 'node-tier=light'],
   'node-taint' => ['jig-worker=dev:NoSchedule'],
 }
+
+# consoleblank timeout (seconds) appended to the kernel cmdline; blanks the
+# internal panel since the node runs headless with the lid shut.
+default['zelle']['consoleblank'] = 60
 
 # Files sourced from the generated ~/.bashrc. The template guards each with
 # `[ -e <path> ]`, so entries whose file is absent are simply skipped.
