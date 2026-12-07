@@ -93,9 +93,10 @@ default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 # conversion.
 # `kubelet-arg` reserves CPU/memory for the system and for k3s (the server,
 # etcd included). Reservations are per host, so the shared policy sets none.
-# kube-reserved memory starts at 2560Mi; the conversion runbook raises it to
-# max(2560Mi, M + 512Mi), from the measured k3s-server RSS M, before this host
-# converges as a server (cerberus feature 01, D6).
+# kube-reserved memory starts at 2560Mi. zelle converts first, at that value;
+# the runbook raises it to max(2560Mi, M + 512Mi), from zelle's own measured
+# k3s-server RSS M, only once blackrock has joined, so nothing restarts while
+# etcd has two members (cerberus feature 01, D6).
 default['k3s']['config'] = {
   'kubelet-arg' => [
     'system-reserved=cpu=250m,memory=1Gi',
