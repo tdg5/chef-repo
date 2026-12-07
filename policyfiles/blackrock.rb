@@ -105,9 +105,9 @@ default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 # pick up a rotating DHCPv6 address as a secondary node IP. flannel follows
 # node-ip's interface. The onboard eno1 (192.168.1.129) was the node IP until
 # 2026-12-05 and is being retired (see node-specific::blackrock).
-# `node-tier=light`, like crackbook: a general, untainted worker for always-on,
-# low-CPU services, which heavier workloads should avoid in favour of the
-# primary-tier nodes.
+# `node-tier=light`, like crackbook: an untainted control-plane server that also
+# takes always-on, low-CPU services, which heavier workloads should avoid in
+# favour of the primary-tier nodes.
 # `kubelet-arg` reserves CPU/memory for the system and for k3s (the server,
 # etcd included). Reservations are per host, so the shared policy sets none.
 # kube-reserved memory starts at 2560Mi; the conversion runbook raises it to
