@@ -30,8 +30,9 @@ run_list(
 #     etcd. Converging it restarts k3s, which performs the conversion, so stop
 #     k3s and copy /var/lib/rancher/k3s/server/db aside BEFORE this flag reaches
 #     the VM (tdg5/infrastructure plans/cerberus-node-roles, feature 01, T11
-#     step 2). The VM never announces the 192.168.1.210 VIP: kube-vip's
-#     DaemonSet excludes it.
+#     step 2). Then converge fresh: bin/run.sh reuses an existing lock, so
+#     delete policyfiles/k3s-server.lock.json first, or the converge silently
+#     applies the old config and leaves k3s stopped.
 #   disable: components this cluster replaces or must not run --
 #     gateway-api-crd  k3s >= 1.37 (and the 1.36.5 backport) otherwise force-takes
 #                      over the Gateway API CRDs as standard channel, clobbering
@@ -50,14 +51,18 @@ run_list(
 #     for an unknown group version.
 #   node-ip / flannel-iface / tls-san: pin k3s and flannel to the bridged LAN NIC
 #     (eth1, 192.168.1.200), not Vagrant's eth0 management network. tls-san also
-#     carries the VIP (192.168.1.210) so its cert covers the HA cluster's address.
+#     carries the VIP (192.168.1.210) to match the bare-metal servers, though
+#     kube-vip never places the VIP on this VM.
 #   node-taint: keeps workloads off the control plane. Applied only when the node
 #     registers, so this makes a rebuilt server come up tainted; the running node
 #     already carries it.
 #   write-kubeconfig-mode: k3s.yaml readable by the login user.
 #
-# The VM retires once the bare-metal servers hold etcd quorum; this policyfile
-# is deleted then (cerberus feature 01, T15).
+# While this VM is an etcd member, `disable` and `kube-apiserver-arg` must equal
+# policyfiles/k3s-bare-metal-server.rb's: servicelb is a cluster-wide setting
+# k3s checks when a server joins, and a gateway-api-crd mismatch can delete
+# every Gateway and Route. The VM retires once the bare-metal servers hold etcd
+# quorum, and this policyfile is deleted then.
 default['k3s']['config'] = {
   'cluster-init' => true,
   'disable' => %w(gateway-api-crd servicelb traefik),
