@@ -73,8 +73,13 @@ default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 # K3S_URL and the server token.
 # `node-tier=light` marks this 2C/4T control-plane server, which takes light
 # work, so heavier workloads prefer beefier nodes (zendesk = node-tier=primary).
-# No required_mounts: crackbook carries no cluster storage. No node-taint:
-# cerberus feature 02 adds this node's control-plane taint.
+# No required_mounts: crackbook carries no cluster storage.
+# `node-taint` makes crackbook control-plane only (cerberus spec R4, D6): its
+# 2 cores and 8 GB are kept for etcd and the API server. k3s applies taints
+# only at registration, so this taints a rebuilt node; the live node was
+# tainted by hand (cerberus feature 02, T3). The k3s add-ons that tolerate the
+# taint (coredns, local-path-provisioner, metrics-server) and the
+# system-upgrade-controller may still run here (feature 02, D1).
 # `node-ip` pins the node to its LAN IPv4 (192.168.1.124; must stay stable, i.e.
 # a router DHCP reservation), as every cerberus node does. Unset, k3s also
 # auto-detects the host's DHCPv6 address as a secondary node IP; the cluster is
@@ -93,6 +98,7 @@ default['k3s']['config'] = {
   ],
   'node-ip' => '192.168.1.124',
   'node-label' => ['node-tier=light'],
+  'node-taint' => ['node-role.kubernetes.io/control-plane:NoSchedule'],
 }
 
 # The Realtek RTL8153 USB gigabit adapter is the node's ONLY NIC (confirmed via
