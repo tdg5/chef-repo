@@ -2,6 +2,8 @@ name 'blackrock'
 
 default_source :supermarket
 
+include_policy 'k3s-bare-metal-server', path: '.'
+
 cookbook 'brew-cask', path: '../cookbooks/brew-cask'
 cookbook 'bash_config', path: '../cookbooks/bash_config'
 cookbook 'cluster-storage', path: '../cookbooks/cluster-storage'
@@ -42,7 +44,7 @@ run_list(
   # Broadcom Wi-Fi off, the discrete Radeon in runtime power-off and the
   # console blanked so the panel turns off.
   'node-specific::blackrock',
-  'k3s::agent'
+  'k3s::server'
 )
 
 username = 'tdg5'
@@ -85,40 +87,45 @@ default['cluster_storage']['volumes'] = cluster_storage_volumes
 default['ufw']['forward_policy'] = 'ACCEPT'
 default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 
-# The ufw cookbook's default allow list (which Chef unions with this one) leaves
-# NFSv4 closed, and blackrock serves no NFS. SSH is LAN-only (no router forward).
-# node-exporter (9100) is needed from the LAN, not just the pod CIDR: Prometheus
-# scrapes the hostNetwork node-exporter at the node's host IP, which flannel
-# masquerades to a 192.168.1.x source. MetalLB's hostNetwork speakers gossip over
-# memberlist on 7946 (UDP probes, TCP push/pull), LAN-scoped.
-default['ufw']['allow'] = [
-  { 'port' => 22,    'proto' => 'tcp', 'comment' => 'SSH from LAN' },
-  { 'port' => 8472,  'proto' => 'udp', 'comment' => 'k3s flannel VXLAN' },
-  { 'port' => 10250, 'proto' => 'tcp', 'comment' => 'k3s kubelet' },
-  { 'port' => 9100,  'proto' => 'tcp', 'comment' => 'k3s node-exporter scrape' },
-  { 'port' => 7946,  'proto' => 'tcp', 'comment' => 'MetalLB memberlist' },
-  { 'port' => 7946,  'proto' => 'udp', 'comment' => 'MetalLB memberlist' },
-]
+# No host ufw.allow here: it would duplicate the ufw cookbook's own default
+# allow list (cookbooks/ufw/attributes/default.rb), which already covers SSH,
+# flannel VXLAN, kubelet, node-exporter, and MetalLB memberlist -- identical to
+# what this host used to declare. The server-only ports (kube-apiserver, etcd,
+# etcd metrics) come from the included k3s-bare-metal-server policy.
 
-# Declarative k3s node config. The server URL + secret token stay in the
-# manually-created k3s-agent.service.env; until k3s is installed, the k3s cookbook
-# only writes this config.yaml. `node-ip` pins the node to its LAN IPv4
-# (192.168.1.184 on the USB adapter enx9c69d32871ea, MAC 9c:69:d3:28:71:ea; must
-# stay stable, i.e. a router DHCP reservation), as every cerberus node does, so
-# k3s doesn't also pick up a rotating DHCPv6 address as a secondary node IP.
-# flannel follows node-ip's interface. The onboard eno1 (192.168.1.129) was the
-# node IP until 2026-12-05 and is being retired (see node-specific::blackrock).
+# Declarative k3s node config -- the host-specific keys only; the shared
+# control-plane flags (disable, tls-san, etc.) live in the included
+# k3s-bare-metal-server policy and must not be repeated here (an array set in
+# both an included and an including policy fails the policy build with an
+# attribute merge conflict). The join token stays in the manually-created
+# k3s.service.env; until k3s is installed, the k3s cookbook only writes this
+# config.yaml. `node-ip` pins the node to its LAN IPv4 (192.168.1.184 on the USB
+# adapter enx9c69d32871ea, MAC 9c:69:d3:28:71:ea; must stay stable, i.e. a
+# router DHCP reservation), as every cerberus node does, so k3s doesn't also
+# pick up a rotating DHCPv6 address as a secondary node IP. flannel follows
+# node-ip's interface. The onboard eno1 (192.168.1.129) was the node IP until
+# 2026-12-05 and is being retired (see node-specific::blackrock).
 # `node-tier=light`, like crackbook: a general, untainted worker for always-on,
 # low-CPU services, which heavier workloads should avoid in favour of the
-# primary-tier nodes.
+# primary-tier nodes. `kubelet-arg` reserves CPU/memory for the system and for
+# kubelet/container-runtime overhead on this host, separate from the shared
+# server config since reservations are sized per host.
 default['k3s']['config'] = {
+  'kubelet-arg' => [
+    'system-reserved=cpu=250m,memory=1Gi',
+    'kube-reserved=cpu=500m,memory=2560Mi',
+  ],
   'node-ip' => '192.168.1.184',
   'node-label' => ['node-tier=light'],
 }
 
-# Gate k3s-agent startup on every cluster-storage disk being mounted, so a
-# `nofail` disk that failed to mount never lets the kubelet serve an empty
-# root-fs fallback dir for a local/local-path volume.
+# Gate k3s startup on every cluster-storage disk being mounted, so a `nofail`
+# disk that failed to mount never lets the kubelet serve an empty root-fs
+# fallback dir for a local/local-path volume. Unchanged by the agent->server
+# move: the k3s cookbook's required_mounts drop-in
+# (10-require-storage-mounts.conf) only lands under k3s.service.d once
+# /etc/systemd/system/k3s.service exists, i.e. after the manual server install
+# -- so the agent-to-server conversion converges a second time to place it.
 default['k3s']['required_mounts'] =
   cluster_storage_volumes.map { |vol| vol['mount_point'] }
 
