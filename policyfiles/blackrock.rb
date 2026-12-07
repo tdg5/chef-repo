@@ -19,7 +19,7 @@ cookbook 'ufw', path: '../cookbooks/ufw'
 cookbook 'vim_plugins', path: '../cookbooks/vim_plugins'
 cookbook 'vim_wrapper', path: '../cookbooks/vim_wrapper'
 
-# A bare-metal cerberus light worker: an HP Pavilion dv7 (2011) laptop with an
+# A bare-metal cerberus control-plane server (an etcd member) taking light work: an HP Pavilion dv7 (2011) laptop with an
 # i7-2630QM (4C/8T, Sandy Bridge) and 16 GiB of DDR3. Ubuntu 26.04 on its
 # 240 GB Intel 530 SSD, with the root LV grown across the whole PV; its second
 # bay's 750 GB HDD is cluster scratch storage.
@@ -87,18 +87,18 @@ default['cluster_storage']['volumes'] = cluster_storage_volumes
 default['ufw']['forward_policy'] = 'ACCEPT'
 default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 
-# No host ufw.allow here: it would duplicate the ufw cookbook's own default
-# allow list (cookbooks/ufw/attributes/default.rb), which already covers SSH,
-# flannel VXLAN, kubelet, node-exporter, and MetalLB memberlist -- identical to
-# what this host used to declare. The server-only ports (kube-apiserver, etcd,
-# etcd metrics) come from the included k3s-bare-metal-server policy.
+# No host ufw.allow: the ufw cookbook's default allow list (SSH, flannel VXLAN,
+# kubelet, node-exporter, MetalLB memberlist) is exactly what this host needs,
+# and the server ports come from the included k3s-bare-metal-server policy.
+# Don't re-add one here: an array set in both an included and an including
+# policy fails the policy build with an attribute merge conflict.
 
 # Declarative k3s node config -- the host-specific keys only; the shared
 # control-plane flags (disable, tls-san, etc.) live in the included
 # k3s-bare-metal-server policy and must not be repeated here (an array set in
 # both an included and an including policy fails the policy build with an
-# attribute merge conflict). The join token stays in the manually-created
-# k3s.service.env; until k3s is installed, the k3s cookbook only writes this
+# attribute merge conflict). k3s.service.env, written by install-k3s-server.sh at the conversion, holds
+# K3S_URL and the server token; until k3s is installed, the k3s cookbook only writes this
 # config.yaml. `node-ip` pins the node to its LAN IPv4 (192.168.1.184 on the USB
 # adapter enx9c69d32871ea, MAC 9c:69:d3:28:71:ea; must stay stable, i.e. a
 # router DHCP reservation), as every cerberus node does, so k3s doesn't also
@@ -107,9 +107,12 @@ default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 # 2026-12-05 and is being retired (see node-specific::blackrock).
 # `node-tier=light`, like crackbook: a general, untainted worker for always-on,
 # low-CPU services, which heavier workloads should avoid in favour of the
-# primary-tier nodes. `kubelet-arg` reserves CPU/memory for the system and for
-# kubelet/container-runtime overhead on this host, separate from the shared
-# server config since reservations are sized per host.
+# primary-tier nodes.
+# `kubelet-arg` reserves CPU/memory for the system and for k3s (the server,
+# etcd included). Reservations are per host, so the shared policy sets none.
+# kube-reserved memory starts at 2560Mi; the conversion runbook raises it to
+# max(2560Mi, M + 512Mi), from the measured k3s-server RSS M, before this host
+# converges as a server (cerberus feature 01, D6).
 default['k3s']['config'] = {
   'kubelet-arg' => [
     'system-reserved=cpu=250m,memory=1Gi',
@@ -121,11 +124,13 @@ default['k3s']['config'] = {
 
 # Gate k3s startup on every cluster-storage disk being mounted, so a `nofail`
 # disk that failed to mount never lets the kubelet serve an empty root-fs
-# fallback dir for a local/local-path volume. Unchanged by the agent->server
-# move: the k3s cookbook's required_mounts drop-in
-# (10-require-storage-mounts.conf) only lands under k3s.service.d once
-# /etc/systemd/system/k3s.service exists, i.e. after the manual server install
-# -- so the agent-to-server conversion converges a second time to place it.
+# fallback dir for a local/local-path volume. As a server, the same guard
+# now also gates blackrock's apiserver and etcd member: a scratch disk that
+# fails to mount keeps this etcd member down until it is fixed or the guard is
+# lifted. The k3s cookbook writes the drop-in (10-require-storage-mounts.conf)
+# under k3s.service.d only once /etc/systemd/system/k3s.service exists, i.e.
+# after the server install, so the conversion converges a second time to place
+# it.
 default['k3s']['required_mounts'] =
   cluster_storage_volumes.map { |vol| vol['mount_point'] }
 
