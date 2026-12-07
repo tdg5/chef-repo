@@ -7,8 +7,19 @@ cookbook 'ufw', path: '../cookbooks/ufw'
 
 # The shared cerberus bare-metal k3s server config and firewall rules, included
 # by every bare-metal control-plane host's own policy (the host policy pins the
-# node-specific node-ip / node-label / kubelet-arg). Unlike
-# k3s-server.rb's Vagrant VM, bare-metal hosts are multi-user and run ufw.
+# node-specific node-ip / node-label / kubelet-arg, and must also set
+# ufw.allow_from to the pod/service CIDRs and ufw.forward_policy ACCEPT, as every
+# cerberus node does). Unlike k3s-server.rb's Vagrant VM, bare-metal hosts are
+# multi-user and run ufw.
+#
+# Converging a change here: bin/run.sh reuses existing lockfiles, and a host
+# that includes this policy also reads THIS policy's own lock, silently using a
+# stale one. A fresh converge deletes policyfiles/<host>.lock.json and
+# policyfiles/k3s-bare-metal-server.lock.json, runs
+# `cinc install policyfiles/k3s-bare-metal-server.rb`, then bin/run.sh. A
+# k3s.config change restarts k3s on every server it reaches, so converge one
+# server at a time and wait for the node to be Ready with three started etcd
+# members before the next.
 run_list('ufw')
 
 # Declarative k3s server config shared by every bare-metal control-plane node --
@@ -32,8 +43,13 @@ run_list('ufw')
 #     off unless enabled here. Drop this BEFORE upgrading to a k8s release that
 #     removes v1beta1 -- kube-apiserver refuses to start on a runtime-config entry
 #     for an unknown group version.
+#   etcd-expose-metrics: serve etcd's metrics (and /health) on node-ip:2381,
+#     unauthenticated, for Prometheus.
 #   tls-san: the shared control-plane VIP every bare-metal server answers on.
-#   etcd-expose-metrics: serve etcd's metrics for Prometheus scraping.
+# While the `server` VM is still an etcd member, its k3s-server.rb must carry
+# the same disable list and kube-apiserver-arg: servicelb is a cluster-wide
+# setting k3s checks when a server joins, and a gateway-api-crd mismatch can
+# delete every Gateway and Route.
 # No kubelet-arg: the CPU/memory reservations are per host, set in each
 # host's own policy. No write-kubeconfig-mode, so k3s's 0600 default applies on
 # these multi-user hosts. No node-taint, which is feature 02's concern
@@ -50,16 +66,28 @@ default['k3s']['config'] = {
 # ufw cookbook's default allow list (cookbooks/ufw/attributes/default.rb). An
 # extra ufw port on a host that includes this policy goes HERE, not in the host
 # policy: an array set in both is a conflict.
-#   6443/tcp  kube-apiserver, reachable from the whole LAN (clients, kubectl).
-#   2379:2380/tcp  etcd client/peer traffic, scoped to the etcd members only
-#     (zelle .122, blackrock .184, crackbook .124, and the retiring `server` VM
-#     .200, whose rule goes once its member is removed), not the whole LAN.
-#   2381/tcp  etcd metrics, scraped by Prometheus from the LAN.
+#   6443/tcp       kube-apiserver, reachable from the whole LAN (clients, kubectl).
+#   2379:2380/tcp  etcd client/peer traffic, one rule per etcd member. The
+#                  members' addresses must match their hosts' node-ip; a host
+#                  whose node-ip changes without this list loses its peers.
+#                  This fences other LAN devices only: pod traffic masqueraded
+#                  to a node IP, and the allow_from pod/service CIDRs, still
+#                  reach it, and etcd's mutual TLS is the real control.
+#   2381/tcp       etcd metrics, scraped by Prometheus from the LAN.
+# `server` (the retiring VM) leaves once its member is removed. The ufw recipe
+# only adds rules, so dropping it here also needs, on each server:
+#   sudo ufw delete allow from 192.168.1.200 to any port 2379:2380 proto tcp
+etcd_members = {
+  'zelle' => '192.168.1.122',
+  'blackrock' => '192.168.1.184',
+  'crackbook' => '192.168.1.124',
+  'server' => '192.168.1.200',
+}
+
 default['ufw']['allow'] = [
   { 'port' => 6443, 'proto' => 'tcp', 'comment' => 'k3s kube-apiserver' },
-  { 'port' => '2379:2380', 'proto' => 'tcp', 'from' => '192.168.1.122', 'comment' => 'etcd client/peer' },
-  { 'port' => '2379:2380', 'proto' => 'tcp', 'from' => '192.168.1.184', 'comment' => 'etcd client/peer' },
-  { 'port' => '2379:2380', 'proto' => 'tcp', 'from' => '192.168.1.124', 'comment' => 'etcd client/peer' },
-  { 'port' => '2379:2380', 'proto' => 'tcp', 'from' => '192.168.1.200', 'comment' => 'etcd client/peer' },
+] + etcd_members.map do |member, ip|
+  { 'port' => '2379:2380', 'proto' => 'tcp', 'from' => ip, 'comment' => "etcd client/peer (#{member})" }
+end + [
   { 'port' => 2381, 'proto' => 'tcp', 'comment' => 'etcd metrics scrape' },
 ]
