@@ -2,6 +2,7 @@ name 'k3s-bare-metal-server'
 
 default_source :supermarket
 
+cookbook 'etcdctl', path: '../cookbooks/etcdctl'
 cookbook 'k3s', path: '../cookbooks/k3s'
 cookbook 'ufw', path: '../cookbooks/ufw'
 
@@ -20,7 +21,8 @@ cookbook 'ufw', path: '../cookbooks/ufw'
 # k3s.config change restarts k3s on every server it reaches, so converge one
 # server at a time and wait for the node to be Ready with three started etcd
 # members before the next.
-run_list('ufw')
+# etcdctl: k3s bundles none, and member removal and recovery need it.
+run_list('etcdctl', 'ufw')
 
 # Declarative k3s server config shared by every bare-metal control-plane node --
 # the ONLY source of these flags. A flag missing here is a flag k3s no longer

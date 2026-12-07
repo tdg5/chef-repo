@@ -2,6 +2,7 @@ name 'k3s-server'
 
 default_source :supermarket
 
+cookbook 'etcdctl', path: '../cookbooks/etcdctl'
 cookbook 'k3s', path: '../cookbooks/k3s'
 cookbook 'kube-prep', path: '../cookbooks/kube-prep'
 cookbook 'policy-routing', path: '../cookbooks/policy-routing'
@@ -11,8 +12,10 @@ cookbook 'swap', path: '../cookbooks/swap'
 # created by the k8s-at-home repo, whose install script ran the initial k3s
 # install + join. Chef owns only the k3s host prep and the declarative node
 # config -- no shell environment (the VM's login user is `vagrant`) and no ufw
-# (the firewall is off on the VMs; enabling it is its own change).
+# (the firewall is off on the VMs; enabling it is its own change). etcdctl:
+# k3s bundles none, and the etcd member operations need it.
 run_list(
+  'etcdctl',
   'swap::disable',
   'kube-prep',
   'policy-routing',
