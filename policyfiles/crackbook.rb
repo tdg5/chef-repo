@@ -61,21 +61,20 @@ default['root_user'] = {
 default['ufw']['forward_policy'] = 'ACCEPT'
 default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 
-# No ufw.allow here: it would be identical to the ufw cookbook's own default
-# allow list (SSH + k3s flannel/kubelet/node-exporter + MetalLB memberlist),
-# and k3s-bare-metal-server.rb already owns the control-plane-specific ports
-# (6443, etcd). An array default attribute set by both the included and the
-# including policy fails the policy build with an attribute merge conflict.
+# No host ufw.allow: the ufw cookbook's default allow list (SSH, flannel VXLAN,
+# kubelet, node-exporter, MetalLB memberlist) is exactly what this host needs,
+# and the server ports come from the included k3s-bare-metal-server policy.
+# Don't re-add one here: an array set in both an included and an including
+# policy fails the policy build with an attribute merge conflict.
 
-# Declarative k3s node config. Labels mirror what the agent is joined with
-# (--node-label); managing them here makes a rebuilt node come up labelled. The
-# server URL + secret token stay in the manually-created service env file.
-# `node-tier=light` marks this 2C/4T best-effort worker so heavier workloads
-# prefer beefier nodes (zendesk = node-tier=primary). No required_mounts:
-# crackbook carries no cluster storage. To steer heavy pods away entirely, add
-# 'node-taint' => ['node-tier=light:PreferNoSchedule'] here. No node-taint yet
-# either way: plans/cerberus-node-roles feature 02 adds this node's
-# control-plane taint once it joins as a full HA member.
+# Declarative k3s node config, the host-specific keys only (the shared server
+# keys come from k3s-bare-metal-server). Labels set here make a rebuilt node
+# come up labelled. k3s.service.env, written by install-k3s-server.sh at the conversion, holds
+# K3S_URL and the server token.
+# `node-tier=light` marks this 2C/4T control-plane server, which takes light
+# work, so heavier workloads prefer beefier nodes (zendesk = node-tier=primary).
+# No required_mounts: crackbook carries no cluster storage. No node-taint:
+# cerberus feature 02 adds this node's control-plane taint.
 # `node-ip` pins the node to its LAN IPv4 (192.168.1.124; must stay stable, i.e.
 # a router DHCP reservation), as every cerberus node does. Unset, k3s also
 # auto-detects the host's DHCPv6 address as a secondary node IP; the cluster is
@@ -83,7 +82,10 @@ default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 # sync ("failed to validate secondaryNodeIP"). Changing this restarts
 # k3s on converge (running pods survive: KillMode=process).
 # `kubelet-arg` reserves CPU/memory for the system and for k3s (the server,
-# etcd included); reservations are per host, so the shared policy sets none.
+# etcd included). Reservations are per host, so the shared policy sets none.
+# kube-reserved memory starts at 2560Mi; the conversion runbook raises it to
+# max(2560Mi, M + 512Mi), from the measured k3s-server RSS M, before this host
+# converges as a server (cerberus feature 01, D6).
 default['k3s']['config'] = {
   'kubelet-arg' => [
     'system-reserved=cpu=250m,memory=1Gi',
