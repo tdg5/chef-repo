@@ -2,6 +2,8 @@ name 'zelle'
 
 default_source :supermarket
 
+include_policy 'k3s-bare-metal-server', path: '.'
+
 cookbook 'brew-cask', path: '../cookbooks/brew-cask'
 cookbook 'bash_config', path: '../cookbooks/bash_config'
 cookbook 'config', path: '../cookbooks/config'
@@ -40,7 +42,7 @@ run_list(
   # Laptop host prep: the USB LAN adapter, ignore the lid switch so closing it
   # never suspends the node, and blank the console so the panel turns off.
   'node-specific::zelle',
-  'k3s::agent'
+  'k3s::server'
 )
 
 username = 'tdg5'
@@ -63,23 +65,8 @@ default['root_user'] = {
 default['ufw']['forward_policy'] = 'ACCEPT'
 default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 
-# The ufw cookbook's default allow list (which Chef unions with this one) leaves
-# NFSv4 closed, and zelle serves no NFS. SSH is LAN-only (no router forward).
-# node-exporter (9100) is needed from the LAN, not just the pod CIDR: Prometheus
-# scrapes the hostNetwork node-exporter at the node's host IP, which flannel
-# masquerades to a 192.168.1.x source. MetalLB's hostNetwork speakers gossip over
-# memberlist on 7946 (UDP probes, TCP push/pull), LAN-scoped.
-default['ufw']['allow'] = [
-  { 'port' => 22,    'proto' => 'tcp', 'comment' => 'SSH from LAN' },
-  { 'port' => 8472,  'proto' => 'udp', 'comment' => 'k3s flannel VXLAN' },
-  { 'port' => 10250, 'proto' => 'tcp', 'comment' => 'k3s kubelet' },
-  { 'port' => 9100,  'proto' => 'tcp', 'comment' => 'k3s node-exporter scrape' },
-  { 'port' => 7946,  'proto' => 'tcp', 'comment' => 'MetalLB memberlist' },
-  { 'port' => 7946,  'proto' => 'udp', 'comment' => 'MetalLB memberlist' },
-]
-
 # Declarative k3s node config. The server URL + secret token stay in the
-# manually-created k3s-agent.service.env; until k3s is installed, the k3s cookbook
+# manually-created k3s.service.env; until k3s is installed, the k3s cookbook
 # only writes this config.yaml. `node-ip` pins the node to its LAN IPv4
 # (192.168.1.122 on the USB adapter enx9c69d3bdb872, MAC 9c:69:d3:bd:b8:72; must
 # stay stable, i.e. a router DHCP reservation), as every cerberus node does, so
@@ -90,19 +77,23 @@ default['ufw']['allow'] = [
 # in favour of the primary-tier nodes. No required_mounts: zelle carries no
 # cluster storage.
 #
-# zelle is reserved for a dev jig setup that runs jig's cluster tests, so it is
-# a dedicated jig-worker node like iffy (`plan`) and shadow-worker-1 (`phave`):
-# the taint keeps everything but what tolerates `jig-worker=dev` off the node.
-# The self-set `jig-worker=dev` label keeps the cluster's `k3s-agent` Plan off
-# it from registration. Until the operator sets
-# `node-restriction.kubernetes.io/jig-worker=dev` by `kubectl label` and
-# tdg5/infrastructure's `k3s-jig-worker` Plan tolerates this taint, no Plan
-# upgrades zelle. k3s applies labels and taints only at registration, so a
-# change here needs `kubectl` on the live node too.
+# zelle is a control-plane server with light work (tdg5/infrastructure
+# plans/cerberus-node-roles, R5 and D21): it is an etcd member through the
+# shared `k3s-bare-metal-server` policy (included above) and keeps
+# `node-tier=light` so heavier workloads avoid it. Its former dev jig-worker
+# role (the `jig-worker=dev` label and taint that reserved it for jig's cluster
+# tests) moves to gal in cerberus feature 03. k3s applies labels and taints only
+# at registration, so the live node's are removed by hand during its
+# conversion. kubelet-arg reserves headroom for the system and for k3s (the
+# server, etcd included); reservations are per host, so the shared policy sets
+# none.
 default['k3s']['config'] = {
+  'kubelet-arg' => [
+    'system-reserved=cpu=250m,memory=1Gi',
+    'kube-reserved=cpu=500m,memory=2560Mi',
+  ],
   'node-ip' => '192.168.1.122',
-  'node-label' => ['jig-worker=dev', 'node-tier=light'],
-  'node-taint' => ['jig-worker=dev:NoSchedule'],
+  'node-label' => ['node-tier=light'],
 }
 
 # consoleblank timeout (seconds) appended to the kernel cmdline; blanks the
