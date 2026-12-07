@@ -2,6 +2,8 @@ name 'crackbook'
 
 default_source :supermarket
 
+include_policy 'k3s-bare-metal-server', path: '.'
+
 cookbook 'brew-cask', path: '../cookbooks/brew-cask'
 cookbook 'bash_config', path: '../cookbooks/bash_config'
 cookbook 'config', path: '../cookbooks/config'
@@ -36,7 +38,7 @@ run_list(
   # powertop/governor/backlight tuning, USB-NIC autosuspend exemption. See
   # plan-2016-macbook-to-k8s.md Phase 2 (in the infrastructure repo).
   'node-specific::crackbook',
-  'k3s::agent'
+  'k3s::server'
 )
 
 username = 'tdg5'
@@ -59,24 +61,11 @@ default['root_user'] = {
 default['ufw']['forward_policy'] = 'ACCEPT'
 default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 
-# crackbook serves no NFS and carries no cluster storage. The ufw cookbook's
-# default allow list (which Chef unions with this one) leaves NFSv4 closed; keep
-# SSH first plus the k3s flannel/kubelet ports.
-# node-exporter (9100) is needed from the LAN, not just the pod CIDR: Prometheus
-# scrapes the hostNetwork node-exporter at this node's host IP, which flannel
-# masquerades, so the scrape arrives from a 192.168.1.x source rather than a
-# 10.42.x.x pod IP and the allow_from pod-CIDR rule never matches it.
-# MetalLB's hostNetwork speakers gossip over memberlist on 7946 between node
-# IPs: UDP for probes, TCP for joins and push/pull state sync. Both must be
-# open from the LAN or the other speakers' push/pull to this node times out.
-default['ufw']['allow'] = [
-  { 'port' => 22,    'proto' => 'tcp', 'comment' => 'SSH from LAN' },
-  { 'port' => 8472,  'proto' => 'udp', 'comment' => 'k3s flannel VXLAN' },
-  { 'port' => 10250, 'proto' => 'tcp', 'comment' => 'k3s kubelet' },
-  { 'port' => 9100,  'proto' => 'tcp', 'comment' => 'k3s node-exporter scrape' },
-  { 'port' => 7946,  'proto' => 'tcp', 'comment' => 'MetalLB memberlist' },
-  { 'port' => 7946,  'proto' => 'udp', 'comment' => 'MetalLB memberlist' },
-]
+# No ufw.allow here: it would be identical to the ufw cookbook's own default
+# allow list (SSH + k3s flannel/kubelet/node-exporter + MetalLB memberlist),
+# and k3s-bare-metal-server.rb already owns the control-plane-specific ports
+# (6443, etcd). An array default attribute set by both the included and the
+# including policy fails the policy build with an attribute merge conflict.
 
 # Declarative k3s node config. Labels mirror what the agent is joined with
 # (--node-label); managing them here makes a rebuilt node come up labelled. The
@@ -84,14 +73,22 @@ default['ufw']['allow'] = [
 # `node-tier=light` marks this 2C/4T best-effort worker so heavier workloads
 # prefer beefier nodes (zendesk = node-tier=primary). No required_mounts:
 # crackbook carries no cluster storage. To steer heavy pods away entirely, add
-# 'node-taint' => ['node-tier=light:PreferNoSchedule'] here.
+# 'node-taint' => ['node-tier=light:PreferNoSchedule'] here. No node-taint yet
+# either way: plans/cerberus-node-roles feature 02 adds this node's
+# control-plane taint once it joins as a full HA member.
 # `node-ip` pins the node to its LAN IPv4 (192.168.1.124; must stay stable, i.e.
 # a router DHCP reservation), as every cerberus node does. Unset, k3s also
 # auto-detects the host's DHCPv6 address as a secondary node IP; the cluster is
 # IPv4-only, and once that v6 lease rotates the kubelet errors on every status
 # sync ("failed to validate secondaryNodeIP"). Changing this restarts
-# k3s-agent on converge (running pods survive: KillMode=process).
+# k3s on converge (running pods survive: KillMode=process).
+# `kubelet-arg` reserves CPU/memory for the system and for k3s (the server,
+# etcd included); reservations are per host, so the shared policy sets none.
 default['k3s']['config'] = {
+  'kubelet-arg' => [
+    'system-reserved=cpu=250m,memory=1Gi',
+    'kube-reserved=cpu=500m,memory=2560Mi',
+  ],
   'node-ip' => '192.168.1.124',
   'node-label' => ['node-tier=light'],
 }
