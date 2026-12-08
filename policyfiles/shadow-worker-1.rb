@@ -11,8 +11,8 @@ cookbook 'swap', path: '../cookbooks/swap'
 
 # A cerberus worker for jig's Phave workers: the multipass VM on shadow (Phave
 # hardware; tdg5/infrastructure plans/phave-jig-worker/), launched with
-# cloud-init/shadow-worker-1.yaml and joined by k8s-at-home's
-# scripts/install-k3s-agent.sh. Chef owns only the k3s host prep and the
+# cloud-init/shadow-worker-1.yaml and joined by this repo's
+# bin/install-k3s-agent.sh. Chef owns only the k3s host prep and the
 # declarative node config -- no ubuntu-base shell environment and no ufw.
 #
 # Upgrades: the self-set `jig-worker=phave` label keeps the cluster's
