@@ -6,6 +6,7 @@ cookbook 'brew-cask', path: '../cookbooks/brew-cask'
 cookbook 'bash_config', path: '../cookbooks/bash_config'
 cookbook 'config', path: '../cookbooks/config'
 cookbook 'exuberant-ctags', path: '../cookbooks/exuberant-ctags'
+cookbook 'gvisor', path: '../cookbooks/gvisor'
 cookbook 'k3s', path: '../cookbooks/k3s'
 cookbook 'kube-prep', path: '../cookbooks/kube-prep'
 cookbook 'liquidprompt', path: '../cookbooks/liquidprompt'
@@ -39,6 +40,12 @@ run_list(
   'config::sshd',
   'ufw',
   'kube-prep',
+  # gVisor (runsc) in k3s's containerd, for tdg5/infrastructure's
+  # jig-cluster-suite runner, which runs here beside the suites' pools under
+  # the `gvisor` RuntimeClass. The operator labels the node
+  # `node-restriction.kubernetes.io/gvisor=runsc` by hand once a gVisor pod
+  # works here.
+  'gvisor',
   # Laptop host prep: the USB LAN adapter, ignore the lid switch so closing it
   # never suspends the node, and blank the console so the panel turns off.
   'node-specific::gal',
