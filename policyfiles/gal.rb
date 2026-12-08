@@ -2,14 +2,47 @@ name 'gal'
 
 default_source :supermarket
 
-include_policy 'ubuntu-desktop', path: '.'
-include_policy 'ubuntu-vm-host', path: '.'
-include_policy 'kubernetes-client', path: '.'
-
+cookbook 'brew-cask', path: '../cookbooks/brew-cask'
+cookbook 'bash_config', path: '../cookbooks/bash_config'
+cookbook 'config', path: '../cookbooks/config'
+cookbook 'exuberant-ctags', path: '../cookbooks/exuberant-ctags'
+cookbook 'k3s', path: '../cookbooks/k3s'
+cookbook 'kube-prep', path: '../cookbooks/kube-prep'
+cookbook 'liquidprompt', path: '../cookbooks/liquidprompt'
 cookbook 'node-specific', path: '../cookbooks/node-specific'
+cookbook 'simple-packages', path: '../cookbooks/simple-packages'
+cookbook 'swap', path: '../cookbooks/swap'
+cookbook 'ufw', path: '../cookbooks/ufw'
+cookbook 'vim_plugins', path: '../cookbooks/vim_plugins'
+cookbook 'vim_wrapper', path: '../cookbooks/vim_wrapper'
 
+# A bare-metal cerberus worker: a System76 Galago Pro laptop with an i7-8550U
+# (4C/8T) and 32 GiB of DDR4 (two SODIMM slots, 16 GiB each, the board's
+# ceiling). Re-imaged 2026-12-08 as Ubuntu 26.04 server with no disk
+# encryption, so it boots unattended, and the root LV grown across its 500 GB
+# 970 EVO NVMe. Formerly a desktop and the libvirt host for the retired
+# control-plane VMs; now no desktop, VM-host or cluster-admin tools. Its 2 TB
+# HDD is unused. Modelled on zelle: a laptop with no cluster-storage.
 run_list(
-  'node-specific::gal'
+  # Standard interactive shell environment (subset of ubuntu-base; no
+  # docker/desktop, server-safe on 26.04).
+  'bash_config',
+  'config::git',
+  'config::sshagent',
+  'vim_wrapper',
+  'vim_plugins',
+  'config::vim',
+  'config::tmux',
+  'liquidprompt',
+  # Host infrastructure.
+  'swap::disable',
+  'config::sshd',
+  'ufw',
+  'kube-prep',
+  # Laptop host prep: the USB LAN adapter, ignore the lid switch so closing it
+  # never suspends the node, and blank the console so the panel turns off.
+  'node-specific::gal',
+  'k3s::agent'
 )
 
 username = 'tdg5'
@@ -26,3 +59,53 @@ default['root_user'] = {
   group: 'root',
   username: 'root',
 }
+
+# k3s networking: routed pod/service traffic needs FORWARD ACCEPT, and the pod
+# (10.42.0.0/16) and service (10.43.0.0/16) CIDRs are trusted for all ports.
+default['ufw']['forward_policy'] = 'ACCEPT'
+default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
+
+# No host ufw.allow: the ufw cookbook's default allow list (SSH, flannel VXLAN,
+# kubelet, node-exporter, MetalLB memberlist) is exactly what an agent needs.
+
+# The USB gigabit adapter (ASIX), gal's only cabled NIC. Its MAC keys the
+# netplan match and names the interface (enx9c69d3bf8409) in
+# node-specific::gal.
+default['gal']['usb_nic']['mac'] = '9c:69:d3:bf:84:09'
+
+# Declarative k3s node config. The server URL + secret token stay in the
+# manually-created k3s-agent.service.env; until k3s is installed, the k3s cookbook
+# only writes this config.yaml. `node-ip` pins the node to its LAN IPv4
+# (192.168.1.34 on the USB adapter, the router's DHCP reservation for its MAC),
+# as every cerberus node does, so k3s doesn't also pick up a rotating DHCPv6
+# address as a secondary node IP. flannel follows node-ip's interface.
+# `node-tier=light`, like zelle and crackbook: an older 4C/8T laptop. No
+# required_mounts: gal carries no cluster storage.
+#
+# gal is reserved for the dev jig setup that runs jig's cluster tests (it took
+# the role over from zelle in tdg5/infrastructure plans/cerberus-node-roles
+# feature 03), so it is a dedicated jig-worker node like iffy (`plan`) and
+# shadow-worker-1 (`phave`): the taint keeps everything but what tolerates
+# `jig-worker=dev` off the node. The self-set `jig-worker=dev` label keeps the
+# cluster's `k3s-agent` Plan off it from registration. The operator then sets
+# `node-restriction.kubernetes.io/jig-worker=dev` by `kubectl label` (a kubelet
+# cannot set or remove that one itself), which places atelet here and lets the
+# `k3s-jig-worker` Plan, which tolerates this taint, upgrade the node. k3s
+# applies labels and taints only at registration, so a change here needs
+# `kubectl` on the live node too.
+default['k3s']['config'] = {
+  'node-ip' => '192.168.1.34',
+  'node-label' => ['jig-worker=dev', 'node-tier=light'],
+  'node-taint' => ['jig-worker=dev:NoSchedule'],
+}
+
+# consoleblank timeout (seconds) appended to the kernel cmdline; blanks the
+# internal panel since the node runs headless with the lid shut.
+default['gal']['consoleblank'] = 60
+
+# Files sourced from the generated ~/.bashrc. The template guards each with
+# `[ -e <path> ]`, so entries whose file is absent are simply skipped.
+default['bash']['bashrc']['extra_sources']['standard bash aliases'] = '~/.bash_aliases'
+default['bash']['bashrc']['extra_sources']['extra, env dependent aliases'] = '~/.bash/extra_aliases'
+default['bash']['bashrc']['extra_sources']['liquidprompt'] = '/opt/liquidprompt/liquidprompt'
+default['bash']['bashrc']['extra_sources']['ssh agent'] = '~/.sshagentrc'
