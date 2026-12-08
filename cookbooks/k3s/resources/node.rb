@@ -1,6 +1,6 @@
 # Manage a k3s node's declarative config, for either role. The initial install
 # and the secret join token stay manual (see plan-zendesk-to-k8s.md Phase 3, or
-# k8s-at-home's install scripts for the server/agent-1 VMs); this resource only
+# bin/install-k3s-*.sh and docs/k3s-cluster.md); this resource only
 # owns the reproducible, non-secret config + service state. The resource name is
 # the node's role: 'server' manages the `k3s` service, 'agent' the `k3s-agent`
 # service.
@@ -65,8 +65,8 @@ action :configure do
   end
 
   # Make config.yaml the only source of k3s flags. The get.k3s.io installer bakes
-  # any CLI args into the unit's ExecStart (the k8s-at-home VMs were installed
-  # that way, token included); reset ExecStart to the bare subcommand so a
+  # any CLI args into the unit's ExecStart (the retired server/agent-1 VMs were
+  # installed that way, token included); reset ExecStart to the bare subcommand so a
   # reinstall or rebuild can't silently layer flags on top of config.yaml. The
   # token/URL still reach k3s via the unit's EnvironmentFile. daemon-reload only:
   # the new ExecStart takes effect on the next start, which the config.yaml change

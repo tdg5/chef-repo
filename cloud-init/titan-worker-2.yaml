@@ -3,7 +3,7 @@
 # cloud-init config for `titan-worker-2`: the multipass VM on titan (Phave
 # hardware) that is a dedicated, tainted cerberus k3s agent for jig's Phave
 # workers. Design: tdg5/infrastructure plans/phave-jig-worker/ (spec and
-# feature 01). Join procedure: k8s-at-home README, "Joining a multipass node
+# feature 01). Join procedure: docs/k3s-cluster.md, "Joining a multipass node
 # (Phave Macs)".
 #
 # Purpose: bootstrap the `tdg5` user + `tdg5` primary group that the Chef

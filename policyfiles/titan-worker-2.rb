@@ -12,7 +12,7 @@ cookbook 'swap', path: '../cookbooks/swap'
 # A cerberus worker for jig's Phave workers: the second multipass VM on titan
 # (Phave hardware; tdg5/infrastructure plans/phave-jig-worker/, feature 03),
 # beside titan-worker-1, launched with cloud-init/titan-worker-2.yaml and
-# joined by k8s-at-home's scripts/install-k3s-agent.sh. Chef owns only the k3s
+# joined by this repo's bin/install-k3s-agent.sh. Chef owns only the k3s
 # host prep and the declarative node config -- no ubuntu-base shell
 # environment and no ufw.
 #
