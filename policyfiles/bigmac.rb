@@ -40,9 +40,9 @@ run_list(
   'kube-prep',
   'cluster-storage',
   # iMac host prep: keep the Broadcom radios off, drive the fan, keep the USB
-  # boot SSD awake and trimmed, keep the IOMMU off, blank the panel and power
-  # back on after an outage.
+  # boot SSD awake and trimmed, keep the IOMMU off and blank the panel.
   'node-specific::bigmac',
+  'node-specific::power-on-after-outage',
   'k3s::agent'
 )
 
@@ -134,11 +134,12 @@ default['bigmac']['blacklist_modules'] = %w( b43 bcma wl btusb )
 # The node runs headless.
 default['bigmac']['consoleblank'] = 60
 
-# PCI address of the Intel 7 Series PCH's LPC bridge, whose GEN_PMCON_3
-# register node-specific::bigmac writes at boot to power back on after an
-# outage. Confirmed on the node: `lspci -s 00:1f.0` reads "ISA bridge: Intel
-# Corporation Z77 Express Chipset LPC Controller".
-default['bigmac']['lpc_bridge'] = '00:1f.0'
+# PCI address of the PCH device whose AFTERG3_EN bit
+# node-specific::power-on-after-outage clears at boot to power back on after an
+# outage. Mac firmware has no setting for this and sets the bit again on every
+# boot. Confirmed on the node: `lspci -s 00:1f.0` reads
+# "ISA bridge: Intel Corporation Z77 Express Chipset LPC Controller".
+default['power_on_after_outage']['pch_pm_device'] = '00:1f.0'
 
 # The Transcend ESD270C USB boot SSD, matched by USB id to keep it out of
 # autosuspend and enable TRIM. `lsusb` reads "2174:2000 Transcend StoreJet

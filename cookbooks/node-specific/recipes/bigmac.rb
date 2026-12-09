@@ -2,9 +2,9 @@
 # i7-3770) run headless as cerberus's jig feature worker. It boots Ubuntu from a
 # Transcend ESD270C USB SSD; the internal 1 TB HDD is unused. It needs the
 # unused Broadcom radios kept off, the 27" panel dark, mbpfan driving the fan,
-# its USB boot disk kept awake and trimmed, the IOMMU off so the USB controller
-# survives, and the chipset told to power back on after an outage. The k3s join
-# + node-token stay manual.
+# its USB boot disk kept awake and trimmed, and the IOMMU off so the USB
+# controller survives; node-specific::power-on-after-outage tells the chipset to
+# power back on after an outage. The k3s join + node-token stay manual.
 
 root_username = node['root_user']['username']
 root_group = node['root_user']['group']
@@ -124,54 +124,27 @@ execute 'bigmac update-grub' do
   action :nothing
 end
 
-# --- Boot-time host tuning -----------------------------------------------------
-# One-shot at boot: power back on after an outage. Mac firmware has no BIOS setting for this;
-# macOS's "start up automatically after a power failure" clears the AFTERG3_EN
-# bit (bit 0 of GEN_PMCON_3, config offset 0xA4) on the Intel 7 Series PCH's
-# LPC bridge, and the firmware sets it again on every boot. The value:mask form
-# clears bit 0 alone.
-package 'pciutils'
-
-file '/usr/local/sbin/bigmac-boot-tuning.sh' do
-  content <<~SH
-    #!/usr/bin/env bash
-    # Managed by Chef (node-specific::bigmac). One-shot host tuning at boot.
-    set -u
-
-    # Power back on after a power failure: clear AFTERG3_EN on the LPC bridge.
-    setpci -s #{node['bigmac']['lpc_bridge']} 0xa4.b=0:1 || true
-  SH
-  mode '0755'
-  owner root_username
-  group root_group
+# --- Remove the retired boot-tuning unit ---------------------------------------
+# Power-on after an outage now comes from node-specific::power-on-after-outage,
+# shared with the other bare-metal nodes. This recipe's own one-shot cleared
+# AFTERG3_EN with setpci's value:mask form, which writes the write-1-to-clear
+# PWR_FLR bit back as read and so erased the record of a power failure. Stop and
+# remove it. Stopping the one-shot only marks it inactive; the bit stays clear.
+service 'bigmac-boot-tuning' do
+  action [:stop, :disable]
+  only_if { ::File.exist?('/etc/systemd/system/bigmac-boot-tuning.service') }
 end
 
 file '/etc/systemd/system/bigmac-boot-tuning.service' do
-  content <<~UNIT
-    # Managed by Chef (node-specific::bigmac).
-    [Unit]
-    Description=bigmac one-shot host tuning (power-on after outage)
-    After=multi-user.target
-
-    [Service]
-    Type=oneshot
-    RemainAfterExit=yes
-    ExecStart=/usr/local/sbin/bigmac-boot-tuning.sh
-
-    [Install]
-    WantedBy=multi-user.target
-  UNIT
-  mode '0644'
-  owner root_username
-  group root_group
+  action :delete
   notifies :run, 'execute[bigmac daemon-reload]', :immediately
+end
+
+file '/usr/local/sbin/bigmac-boot-tuning.sh' do
+  action :delete
 end
 
 execute 'bigmac daemon-reload' do
   command 'systemctl daemon-reload'
   action :nothing
-end
-
-service 'bigmac-boot-tuning' do
-  action [:enable, :start]
 end
