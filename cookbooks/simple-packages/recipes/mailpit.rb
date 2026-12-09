@@ -12,17 +12,22 @@ elsif platform?('ubuntu')
   arch = node['kernel']['machine'] == 'aarch64' ? 'arm64' : 'amd64'
   tarball = ::File.join(Chef::Config[:file_cache_path], "mailpit-#{version}-linux-#{arch}.tar.gz")
   install_directory = "/opt/mailpit/#{version}"
+  binary = ::File.join(install_directory, 'mailpit')
 
+  # bin/run.sh starts every converge with an empty file cache, so the tarball
+  # is only fetched and extracted while this version's binary is missing.
   remote_file tarball do
     checksum checksums[arch]
+    not_if { ::File.exist?(binary) }
     source "https://github.com/axllent/mailpit/releases/download/#{version}/mailpit-linux-#{arch}.tar.gz"
   end
 
   archive_file tarball do
     destination install_directory
+    not_if { ::File.exist?(binary) }
   end
 
   link '/usr/local/bin/mailpit' do
-    to ::File.join(install_directory, 'mailpit')
+    to binary
   end
 end
