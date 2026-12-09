@@ -102,8 +102,14 @@ end
 # assume dead`). It killed the first installs; with the IOMMU off a 6-hour
 # verified fio soak of the SSD ran clean. The installer was booted with it, so
 # /etc/default/grub carries it too; this keeps it if that file is reset.
-# `consoleblank` blanks the 27" panel; the box runs headless. Ubuntu sources
-# /etc/default/grub.d/*.cfg from /etc/default/grub.
+# `consoleblank` turns the 27" panel off after that many seconds without
+# console input, and a key press turns it back on: blanking puts nouveau's
+# panel output (DP-1) into DPMS Off, which cuts the backlight (checked on the
+# node: `setterm --blank force` reads `Off` in
+# /sys/class/drm/card0-DP-1/dpms, `--blank poke` reads `On`). nouveau exposes
+# no /sys/class/backlight device here, so there is no separate backlight
+# control to switch. Ubuntu sources /etc/default/grub.d/*.cfg from
+# /etc/default/grub.
 file '/etc/default/grub.d/99-bigmac.cfg' do
   content %(# Managed by Chef (node-specific::bigmac).\n) +
           %(GRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT intel_iommu=off consoleblank=#{node['bigmac']['consoleblank']}"\n)
@@ -119,16 +125,11 @@ execute 'bigmac update-grub' do
 end
 
 # --- Boot-time host tuning -----------------------------------------------------
-# One-shot at boot:
-#
-# - Backlight off. The panel is the iMac's largest power draw. Which backlight
-#   interface the GTX 675MX exposes under nouveau (acpi_video0, nv_backlight,
-#   ...) is unverified, so every one present is turned off.
-# - Power back on after an outage. Mac firmware has no BIOS setting for this;
-#   macOS's "start up automatically after a power failure" clears the
-#   AFTERG3_EN bit (bit 0 of GEN_PMCON_3, config offset 0xA4) on the Intel 7
-#   Series PCH's LPC bridge, and the firmware sets it again on every boot. The
-#   value:mask form clears bit 0 alone.
+# One-shot at boot: power back on after an outage. Mac firmware has no BIOS setting for this;
+# macOS's "start up automatically after a power failure" clears the AFTERG3_EN
+# bit (bit 0 of GEN_PMCON_3, config offset 0xA4) on the Intel 7 Series PCH's
+# LPC bridge, and the firmware sets it again on every boot. The value:mask form
+# clears bit 0 alone.
 package 'pciutils'
 
 file '/usr/local/sbin/bigmac-boot-tuning.sh' do
@@ -136,12 +137,6 @@ file '/usr/local/sbin/bigmac-boot-tuning.sh' do
     #!/usr/bin/env bash
     # Managed by Chef (node-specific::bigmac). One-shot host tuning at boot.
     set -u
-
-    # Turn the 27" panel's backlight off (headless -- screen unused).
-    for bl in /sys/class/backlight/*; do
-      [ -w "$bl/bl_power" ]   && echo 4 > "$bl/bl_power"   || true
-      [ -w "$bl/brightness" ] && echo 0 > "$bl/brightness" || true
-    done
 
     # Power back on after a power failure: clear AFTERG3_EN on the LPC bridge.
     setpci -s #{node['bigmac']['lpc_bridge']} 0xa4.b=0:1 || true
@@ -155,7 +150,7 @@ file '/etc/systemd/system/bigmac-boot-tuning.service' do
   content <<~UNIT
     # Managed by Chef (node-specific::bigmac).
     [Unit]
-    Description=bigmac one-shot host tuning (backlight off, power-on after outage)
+    Description=bigmac one-shot host tuning (power-on after outage)
     After=multi-user.target
 
     [Service]

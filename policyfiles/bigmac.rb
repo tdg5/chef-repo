@@ -129,8 +129,9 @@ default['k3s']['required_mounts'] =
 # Bluetooth's btusb.
 default['bigmac']['blacklist_modules'] = %w( b43 bcma wl btusb )
 
-# consoleblank timeout (seconds) appended to the kernel cmdline; blanks the
-# 27" panel since the node runs headless.
+# consoleblank timeout (seconds) appended to the kernel cmdline: the 27" panel
+# turns off after a minute without console input and back on at a key press.
+# The node runs headless.
 default['bigmac']['consoleblank'] = 60
 
 # PCI address of the Intel 7 Series PCH's LPC bridge, whose GEN_PMCON_3
