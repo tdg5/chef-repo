@@ -40,14 +40,27 @@ if [ ! -f "$LOCK_FILE" ]; then
   cinc install "$POLICY_FILE"
 fi
 
+# The export holds only the policy's cookbooks. cinc export refuses a dir that
+# isn't empty, and a fresh export is what keeps a run from using stale
+# cookbooks, so it's removed before and after each run.
 EXPORT_DIR="$REPO_DIR/.cache/$NODE_NAME"
 if [ -d "$EXPORT_DIR" ]; then
   sudo rm -rf "$EXPORT_DIR"
 fi
 
+# cinc-client's file cache (downloaded files such as remote_file sources and apt
+# repository keys) lives outside the export, so it survives between runs and an
+# unchanged download stays unchanged instead of being fetched and acted on again
+# every run. Left to its default it would sit inside the export dir and be
+# removed with it. Local mode also syncs the cookbooks into its cookbooks/
+# subdir; that copy is removed before each run so cookbooks still only ever come
+# from the fresh export.
+FILE_CACHE_DIR="$REPO_DIR/.cache/$NODE_NAME.file-cache"
+sudo rm -rf "$FILE_CACHE_DIR/cookbooks"
+
 cinc export "$POLICY_FILE" "$EXPORT_DIR"
 
 cd "$EXPORT_DIR"
-sudo cinc-client -z "${CINC_CLIENT_ARGS[@]}"
+sudo cinc-client -z --config-option "file_cache_path=$FILE_CACHE_DIR" "${CINC_CLIENT_ARGS[@]}"
 cd "$REPO_DIR"
 sudo rm -rf "$EXPORT_DIR"
