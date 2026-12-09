@@ -11,6 +11,7 @@ cookbook 'k3s', path: '../cookbooks/k3s'
 cookbook 'kube-prep', path: '../cookbooks/kube-prep'
 cookbook 'liquidprompt', path: '../cookbooks/liquidprompt'
 cookbook 'nfs-server', path: '../cookbooks/nfs-server'
+cookbook 'node-specific', path: '../cookbooks/node-specific'
 cookbook 'simple-packages', path: '../cookbooks/simple-packages'
 cookbook 'swap', path: '../cookbooks/swap'
 cookbook 'ufw', path: '../cookbooks/ufw'
@@ -35,7 +36,8 @@ run_list(
   'kube-prep',
   'cluster-storage',
   'nfs-server',
-  'k3s::agent'
+  'k3s::agent',
+  'node-specific::power-on-after-outage'
 )
 
 username = 'tdg5'
@@ -164,6 +166,13 @@ default['k3s']['config'] = {
 # drop-in; `nofail` still keeps the box booting/reachable if a disk is missing.
 default['k3s']['required_mounts'] =
   cluster_storage_volumes.map { |vol| vol['mount_point'] }
+
+# PCI address of the PCH device whose AFTERG3_EN bit
+# node-specific::power-on-after-outage clears at boot to power back on after an
+# outage. Its BIOS already leaves the bit clear; this keeps it so through a CMOS
+# reset. Confirmed on the node: `lspci -s 00:1f.0` reads
+# "ISA bridge: Intel Corporation C610/X99 series chipset LPC Controller".
+default['power_on_after_outage']['pch_pm_device'] = '00:1f.0'
 
 # Files sourced from the generated ~/.bashrc. The template guards each with
 # `[ -e <path> ]`, so entries whose file is absent are simply skipped.
