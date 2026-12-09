@@ -114,11 +114,8 @@ default['ufw']['allow'] = [
 # blackrock and crackbook: a general, untainted worker for always-on, low-CPU
 # services, which heavier workloads should avoid in favour of the primary-tier
 # nodes.
-#
-# TODO(operator): 192.168.1.237 is macOS's DHCP lease on 2026-12-04; replace it
-# with the reserved address once the router reservation exists.
 default['k3s']['config'] = {
-  'node-ip' => '192.168.1.237',
+  'node-ip' => '192.168.1.12',
   'node-label' => ['node-tier=light'],
 }
 
