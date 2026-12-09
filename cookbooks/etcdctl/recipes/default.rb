@@ -10,16 +10,23 @@ arch = node['kernel']['machine'] == 'aarch64' ? 'arm64' : 'amd64'
 release = "etcd-#{version}-linux-#{arch}"
 tarball = ::File.join(Chef::Config[:file_cache_path], "#{release}.tar.gz")
 install_directory = "/opt/etcd/#{version}"
+binary = ::File.join(install_directory, release, 'etcdctl')
 
+# bin/run.sh starts every converge with an empty file cache, so the tarball is
+# only fetched and extracted while this version's binary is missing. Unguarded,
+# it was downloaded on every converge, and a why-run failed at archive_file
+# because why-run skips the download.
 remote_file tarball do
   checksum node['etcdctl']['checksums'][arch]
+  not_if { ::File.exist?(binary) }
   source "https://github.com/etcd-io/etcd/releases/download/#{version}/#{release}.tar.gz"
 end
 
 archive_file tarball do
   destination install_directory
+  not_if { ::File.exist?(binary) }
 end
 
 link '/usr/local/bin/etcdctl' do
-  to ::File.join(install_directory, release, 'etcdctl')
+  to binary
 end
