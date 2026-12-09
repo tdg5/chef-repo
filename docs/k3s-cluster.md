@@ -105,6 +105,28 @@ bootstrapped without chef gets them from the `args` array in
 `bin/install-k3s-server.sh`, never from `K3S_EXTRA_ARGS`: `--disable` is a
 `k3s server`-only flag, so `K3S_EXTRA_ARGS` stays for extras safe on any node.
 
+### Upstream DNS for pods (`resolv-conf`)
+
+The cookbook writes `/etc/rancher/k3s/resolv.conf` from the `k3s.nameservers`
+attribute (default `1.1.1.1`, `9.9.9.9`, on every node) and passes it as
+`--resolv-conf`. That file is the `/etc/resolv.conf` the kubelet gives
+`dnsPolicy: Default` pods, CoreDNS among them, so it is where every
+non-cluster lookup in the cluster ends up.
+
+Left to itself, k3s would use systemd-resolved's upstream list: the router,
+`192.168.1.1`, plus Comcast's IPv6 resolvers from the router advertisement.
+Pods have no IPv6, so when the router's DNS times out, CoreDNS's only
+fallbacks fail with `network is unreachable` and the lookup returns SERVFAIL.
+On 2026-12-09 that broke jig runs' `api.linear.app` lookups. Both upstreams
+are public IPv4 resolvers from different operators. The router is left out
+because no in-cluster name depends on it: node names come from CoreDNS's
+`NodeHosts`.
+
+A pod's resolv.conf is fixed when the pod starts, so after the converge
+restarts k3s, restart CoreDNS to pick up the new upstreams:
+`kubectl -n kube-system rollout restart deploy coredns`. A server bootstrapped
+by `bin/install-k3s-server.sh` runs without the flag until its first converge.
+
 ## Joining a bare-metal agent
 
 As done for `gal` (cerberus feature 03, 2026-12-08). The node has a router

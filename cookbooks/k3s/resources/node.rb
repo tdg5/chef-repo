@@ -23,18 +23,34 @@ provides :k3s_node
 property :role, String, name_property: true, equal_to: %w(agent server)
 property :config, Hash, default: {}
 property :required_mounts, Array, default: []
+property :nameservers, Array, default: []
 
 action :configure do
   service_name = new_resource.role == 'server' ? 'k3s' : 'k3s-agent'
   unit_path = "/etc/systemd/system/#{service_name}.service"
   drop_in_dir = "#{unit_path}.d"
   required_mounts = new_resource.required_mounts
+  resolv_conf_path = '/etc/rancher/k3s/resolv.conf'
+  config = new_resource.config.to_hash
+  config = config.merge('resolv-conf' => resolv_conf_path) unless new_resource.nameservers.empty?
 
   directory '/etc/rancher/k3s' do
     recursive true
     mode '0755'
     owner 'root'
     group 'root'
+  end
+
+  # The kubelet's resolv.conf for dnsPolicy-Default pods (CoreDNS's upstreams);
+  # see the k3s.nameservers attribute. Written before config.yaml names it, so
+  # a restart never points k3s at a file that isn't there yet.
+  file resolv_conf_path do
+    content new_resource.nameservers.map { |ns| "nameserver #{ns}\n" }.join
+    mode '0644'
+    owner 'root'
+    group 'root'
+    notifies :restart, "service[#{service_name}]", :delayed
+    not_if { new_resource.nameservers.empty? }
   end
 
   # Written BEFORE the ExecStart drop-in below: if k3s happened to restart
@@ -44,7 +60,7 @@ action :configure do
   # that re-enables Traefik/servicelb). to_hash flattens the node Mash so YAML
   # comes out clean (no Mash tags).
   file '/etc/rancher/k3s/config.yaml' do
-    content YAML.dump(new_resource.config.to_hash)
+    content YAML.dump(config)
     mode '0644'
     owner 'root'
     group 'root'

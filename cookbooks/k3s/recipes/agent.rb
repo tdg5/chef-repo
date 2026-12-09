@@ -2,4 +2,5 @@
 k3s_node 'agent' do
   config node['k3s']['config'].to_hash
   required_mounts Array(node['k3s']['required_mounts'])
+  nameservers Array(node['k3s']['nameservers'])
 end
