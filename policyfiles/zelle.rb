@@ -42,6 +42,7 @@ run_list(
   # Laptop host prep: the USB LAN adapter, ignore the lid switch so closing it
   # never suspends the node, and blank the console so the panel turns off.
   'node-specific::zelle',
+  'node-specific::power-on-after-outage',
   'k3s::server'
 )
 
@@ -109,6 +110,17 @@ default['k3s']['config'] = {
 # consoleblank timeout (seconds) appended to the kernel cmdline; blanks the
 # internal panel since the node runs headless with the lid shut.
 default['zelle']['consoleblank'] = 60
+
+# PCI address of the PCH device whose AFTERG3_EN bit
+# node-specific::power-on-after-outage clears at boot to power back on after an
+# outage. Confirmed on the node: `lspci -s 00:1f.0` reads
+# "ISA bridge: Intel Corporation HM86 Express LPC Controller".
+default['power_on_after_outage']['pch_pm_device'] = '00:1f.0'
+
+# A laptop on battery: let it run flat in a long outage rather than power off at
+# 2%, so the outage ends in a G3 the chipset recovers from (see
+# node-specific::power-on-after-outage).
+default['power_on_after_outage']['run_battery_flat'] = true
 
 # Files sourced from the generated ~/.bashrc. The template guards each with
 # `[ -e <path> ]`, so entries whose file is absent are simply skipped.

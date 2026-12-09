@@ -38,6 +38,7 @@ run_list(
   # powertop/governor/backlight tuning, USB-NIC autosuspend exemption. See
   # plan-2016-macbook-to-k8s.md Phase 2 (in the infrastructure repo).
   'node-specific::crackbook',
+  'node-specific::power-on-after-outage',
   'k3s::server'
 )
 
@@ -106,6 +107,21 @@ default['k3s']['config'] = {
 # of USB autosuspend by id so powertop never drops the node to NotReady.
 default['crackbook']['usb_nic']['id_vendor'] = '0bda'
 default['crackbook']['usb_nic']['id_product'] = '8153'
+
+# PCI address of the PCH device whose AFTERG3_EN bit
+# node-specific::power-on-after-outage clears at boot to power back on after an
+# outage. Confirmed on the node: `lspci -s 00:1f.2` reads
+# "Memory controller: Intel Corporation Sunrise Point-LP PMC".
+default['power_on_after_outage']['pch_pm_device'] = '00:1f.2'
+
+# A laptop on battery: let it run flat in a long outage rather than power off at
+# 2%, so the outage ends in a G3 the chipset recovers from (see
+# node-specific::power-on-after-outage).
+default['power_on_after_outage']['run_battery_flat'] = true
+
+# The firmware's AutoBoot flag read %00 (off) on 2026-12-09. On, the MacBook
+# boots when power is connected.
+default['power_on_after_outage']['apple_autoboot'] = true
 
 # Files sourced from the generated ~/.bashrc. The template guards each with
 # `[ -e <path> ]`, so entries whose file is absent are simply skipped.

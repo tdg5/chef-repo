@@ -19,3 +19,20 @@ default['crackbook']['blacklist_modules'] = %w( brcmfmac brcmfmac_wcc b43 wl btu
 # consoleblank timeout (seconds) appended to the kernel cmdline; blanks the
 # internal panel since the box runs clamshell (lid closed).
 default['crackbook']['consoleblank'] = 60
+
+# --- power-on-after-outage (shared by the bare-metal cerberus nodes) ---------
+# Consumed by recipes/power-on-after-outage.rb; each policyfile that runs it
+# sets these for its node.
+
+# PCI address of the PCH device holding AFTERG3_EN (config offset 0xA4, bit 0):
+# the LPC bridge 00:1f.0 on the 6 and 8 Series and C610/X99, the PMC 00:1f.2 on
+# the 100 Series and later.
+default['power_on_after_outage']['pch_pm_device'] = '00:1f.0'
+
+# Laptops with a battery: let it run flat in a long outage instead of powering
+# off at 2%, so the outage ends in a G3 the chipset recovers from.
+default['power_on_after_outage']['run_battery_flat'] = false
+
+# Apple laptops: set the firmware's AutoBoot flag, which boots the machine when
+# power is connected.
+default['power_on_after_outage']['apple_autoboot'] = false

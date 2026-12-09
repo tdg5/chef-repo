@@ -44,6 +44,7 @@ run_list(
   # Broadcom Wi-Fi off, the discrete Radeon in runtime power-off and the
   # console blanked so the panel turns off.
   'node-specific::blackrock',
+  'node-specific::power-on-after-outage',
   'k3s::server'
 )
 
@@ -137,6 +138,14 @@ default['k3s']['required_mounts'] =
 # consoleblank timeout (seconds) appended to the kernel cmdline; blanks the
 # internal panel since the node runs headless.
 default['blackrock']['consoleblank'] = 60
+
+# PCI address of the PCH device whose AFTERG3_EN bit
+# node-specific::power-on-after-outage clears at boot to power back on after an
+# outage. Confirmed on the node: `lspci -s 00:1f.0` reads
+# "ISA bridge: Intel Corporation HM65 Express Chipset LPC Controller". No battery
+# is fitted (ACPI reports the bay empty), so an outage is a G3 at once and
+# run_battery_flat stays off.
+default['power_on_after_outage']['pch_pm_device'] = '00:1f.0'
 
 # Files sourced from the generated ~/.bashrc. The template guards each with
 # `[ -e <path> ]`, so entries whose file is absent are simply skipped.

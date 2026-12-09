@@ -10,6 +10,7 @@ cookbook 'exuberant-ctags', path: '../cookbooks/exuberant-ctags'
 cookbook 'k3s', path: '../cookbooks/k3s'
 cookbook 'kube-prep', path: '../cookbooks/kube-prep'
 cookbook 'liquidprompt', path: '../cookbooks/liquidprompt'
+cookbook 'node-specific', path: '../cookbooks/node-specific'
 cookbook 'simple-packages', path: '../cookbooks/simple-packages'
 cookbook 'swap', path: '../cookbooks/swap'
 cookbook 'ufw', path: '../cookbooks/ufw'
@@ -36,7 +37,8 @@ run_list(
   'ufw',
   'kube-prep',
   'cluster-storage',
-  'k3s::agent'
+  'k3s::agent',
+  'node-specific::power-on-after-outage'
 )
 
 username = 'tdg5'
@@ -120,6 +122,12 @@ default['k3s']['config'] = {
 # root-fs fallback dir for a local/local-path volume.
 default['k3s']['required_mounts'] =
   cluster_storage_volumes.map { |vol| vol['mount_point'] }
+
+# PCI address of the PCH device whose AFTERG3_EN bit
+# node-specific::power-on-after-outage clears at boot to power back on after an
+# outage. Confirmed on the node: `lspci -s 00:1f.0` reads
+# "ISA bridge: Intel Corporation H67 Express Chipset LPC Controller".
+default['power_on_after_outage']['pch_pm_device'] = '00:1f.0'
 
 # Files sourced from the generated ~/.bashrc. The template guards each with
 # `[ -e <path> ]`, so entries whose file is absent are simply skipped.
