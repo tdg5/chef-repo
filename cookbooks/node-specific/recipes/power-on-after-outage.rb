@@ -119,14 +119,16 @@ end
 # On the 2016-and-later MacBook Pros the firmware boots the machine when the lid
 # opens or power is connected unless the NVRAM AutoBoot flag is %00 (`nvram
 # AutoBoot=%00` in macOS); %03 is the default. Written through efivarfs: four
-# attribute bytes (kept as read) and the one-byte value, in a single write, after
-# clearing the immutable flag efivarfs sets on every variable.
+# attribute bytes and the one-byte value, in a single write, after clearing the
+# immutable flag efivarfs sets on every variable. Apple's firmware reports the
+# attributes as 0x80000007; efivarfs rejects any bit outside the UEFI mask
+# (0x7f) with EINVAL, so only those bits (NV|BS|RT) are written back.
 if cfg['apple_autoboot']
   autoboot_efivar = '/sys/firmware/efi/efivars/AutoBoot-7c436110-ab2a-4bbb-a880-fe41995c9f82'
 
   ruby_block 'power-on-after-outage Apple AutoBoot=%03' do
     block do
-      attrs = ::File.binread(autoboot_efivar, 4)
+      attrs = [::File.binread(autoboot_efivar, 4).unpack1('V') & 0x7f].pack('V')
       shell_out!('chattr', '-i', autoboot_efivar)
       ::File.open(autoboot_efivar, 'wb') { |f| f.syswrite(attrs + "\x03") }
     end
