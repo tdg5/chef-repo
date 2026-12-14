@@ -68,3 +68,10 @@ execute 'load cri-containerd apparmor profile' do
   command 'apparmor_parser -Kr /etc/apparmor.d/cri-containerd.apparmor.d'
   action :nothing
 end
+
+# The NFS client (mount.nfs). The kubelet mounts an NFS PersistentVolume on the
+# node where the consuming pod runs, with that node's own mount.nfs, so every
+# node needs it for pods on the `nfs` StorageClass to start anywhere; without it
+# they sit in ContainerCreating with a mount error. zendesk, the NFS server,
+# already has it as a dependency of nfs-kernel-server.
+package 'nfs-common'
