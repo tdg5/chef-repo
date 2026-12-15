@@ -71,8 +71,11 @@ cluster_storage_volumes = [
     'uuid' => '0adb1308-714a-4af6-980a-e7b7f22df022',
     'label' => 'cluster-bulk',
     'mount_point' => '/srv/cluster-storage',
+    # The export keeps root_squash, so the NFS provisioner's root writes land
+    # as nobody:nogroup; the export root must be owned by that user or it
+    # can't create per-PVC directories ("mkdir ... permission denied").
     'subdirs' => [
-      { 'path' => 'nfs' },
+      { 'path' => 'nfs', 'owner' => 'nobody', 'group' => 'nogroup', 'mode' => '0755' },
     ],
   },
   # SSD tier (OCZ Vertex 3, 80 GB). Fast random-IO storage for the shared
