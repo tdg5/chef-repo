@@ -103,3 +103,44 @@ volumes.each do |vol|
     end
   end
 end
+
+# 5. Keep opted-in HDDs spinning. A drive whose firmware APM level allows
+#    spin-down (zendesk's WD10JPVT ships at 96) sleeps after a short idle, and a
+#    sleeping drive answers SMART reads without waking but doesn't advance its
+#    power-on counter -- which is how tdg5/infrastructure's
+#    DiskSmartReadingFrozen alert tells a live reading from the smartctl
+#    exporter's cached one. APM 254 is the highest level that still uses APM
+#    but never spins down; `-S 0` turns the standby timer off. The drive resets
+#    both at power-off, so they're applied by a udev rule on every add/change of
+#    the whole disk, matched by its by-id link (69: after
+#    60-persistent-storage.rules creates it). With no opted-in volume the rule
+#    file is removed.
+keep_awake_rules = '/etc/udev/rules.d/69-cluster-storage-keep-awake.rules'
+keep_awake = volumes.select { |vol| vol['keep_awake'] }
+
+if keep_awake.empty?
+  file keep_awake_rules do
+    action :delete
+  end
+else
+  package 'hdparm'
+
+  file keep_awake_rules do
+    content "# Managed by Chef (cluster-storage). Keep these drives spinning.\n" +
+            keep_awake.map { |vol|
+              %(ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", ) +
+                %(SYMLINK=="disk/by-id/#{vol['by_id']}", RUN+="/usr/sbin/hdparm -B 254 -S 0 /dev/%k")
+            }.join("\n") + "\n"
+    mode '0644'
+    owner 'root'
+    group 'root'
+    notifies :run, 'execute[cluster-storage apply keep-awake]', :immediately
+  end
+end
+
+execute 'cluster-storage apply keep-awake' do
+  command 'udevadm control --reload && ' \
+          'udevadm trigger --action=change --subsystem-match=block --property-match=DEVTYPE=disk && ' \
+          'udevadm settle'
+  action :nothing
+end

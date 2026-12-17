@@ -24,6 +24,10 @@
 #                  it lives only on the mounted disk, so a consumer can assert the
 #                  disk is really mounted before using a `local` PV path (which
 #                  does not itself verify the mount; see the recipe).
+#   'keep_awake'   (optional, HDD) true pins the drive spinning: a udev rule
+#                  sets APM 254 and no standby timer whenever it appears, since
+#                  the drive forgets both at power-off. For a drive whose
+#                  firmware spins itself down (see the recipe).
 default['cluster_storage']['volumes'] = []
 
 # Per-volume fallbacks the recipe applies when an entry omits the key.
