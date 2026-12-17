@@ -105,12 +105,16 @@ cluster_storage_volumes = [
     'mount_point' => '/srv/cluster-storage-2',
   },
   # Bulk HDD #3 (WD WD10JPVT, 1 TB). Second disk behind `local-path-bulk`; the
-  # provisioner spreads volumes across this and cluster-bulk2.
+  # provisioner spreads volumes across this and cluster-bulk2. A 2.5" laptop
+  # drive that ships at APM 96 and spins itself down after a short idle, which
+  # froze its power-on counter and fired DiskSmartReadingFrozen (2026-12-17);
+  # kept spinning (about 1 W idle) instead.
   {
     'by_id' => 'ata-WDC_WD10JPVT-22A1YT0_WD-WX21C6280059',
     'uuid' => '6e74648b-26d1-43a1-beb2-9d6cdda18e1f',
     'label' => 'cluster-bulk3',
     'mount_point' => '/srv/cluster-storage-3',
+    'keep_awake' => true,
   },
 ]
 default['cluster_storage']['volumes'] = cluster_storage_volumes
