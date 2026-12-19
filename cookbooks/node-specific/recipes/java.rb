@@ -1,7 +1,6 @@
 # Node-specific host prep for `java` -- a 13" Mid 2012 MacBook Pro
-# (MacBookPro9,2, i5-3210M, 16 GB) run headless on wired ethernet as a candidate
-# cerberus node. Today it runs an interim Ubuntu on the original Apple HDD,
-# pending a SATA SSD. It needs the lid switch ignored, the unused Broadcom
+# (MacBookPro9,2, i5-3210M, 16 GB) run headless on wired ethernet as a cerberus
+# general worker. It needs the lid switch ignored, the unused Broadcom
 # radios kept off, mbpfan driving the fan, and the panel blanked;
 # node-specific::power-on-after-outage tells the chipset to power back on after
 # an outage.
