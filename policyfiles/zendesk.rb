@@ -68,6 +68,8 @@ cluster_storage_volumes = [
   # (bitcoind's block-data sibling was retired with bitcoind on 2026-09-21; the
   # cookbook never deletes a subdir, so its removal from here was paired with a
   # manual wipe.)
+  # At its default APM 128 it parked its heads about 1,320 times a day (46,965
+  # load cycles by 2026-12-22), so it is held at APM 254, which stops that.
   {
     'by_id' => 'ata-ST4000DM000-1F2168_W3002BF7',
     'uuid' => '0adb1308-714a-4af6-980a-e7b7f22df022',
@@ -79,6 +81,7 @@ cluster_storage_volumes = [
     'subdirs' => [
       { 'path' => 'nfs', 'owner' => 'nobody', 'group' => 'nogroup', 'mode' => '0755' },
     ],
+    'keep_awake' => true,
   },
   # SSD tier (OCZ Vertex 3, 80 GB). Fast random-IO storage for the shared
   # Postgres instance. (It also held bitcoind's chainstate until bitcoind was

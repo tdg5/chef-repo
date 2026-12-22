@@ -109,10 +109,12 @@ end
 #    sleeping drive answers SMART reads without waking but doesn't advance its
 #    power-on counter -- which is how tdg5/infrastructure's
 #    DiskSmartReadingFrozen alert tells a live reading from the smartctl
-#    exporter's cached one. APM 254 is the highest level that still uses APM
-#    but never spins down; `-S 0` turns the standby timer off. The drive resets
-#    both at power-off, so they're applied by a udev rule on every add/change of
-#    the whole disk, matched by its by-id link (69: after
+#    exporter's cached one. A drive at APM 128 keeps spinning but may park its
+#    heads whenever it is briefly idle, which wears them out (zendesk's 4 TB
+#    Seagate did it 1,320 times a day). APM 254 is the highest level that still
+#    uses APM, and stops both; `-S 0` turns the standby timer off. The drive
+#    resets both at power-off, so they're applied by a udev rule on every
+#    add/change of the whole disk, matched by its by-id link (69: after
 #    60-persistent-storage.rules creates it). With no opted-in volume the rule
 #    file is removed.
 keep_awake_rules = '/etc/udev/rules.d/69-cluster-storage-keep-awake.rules'
