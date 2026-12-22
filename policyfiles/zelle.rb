@@ -39,6 +39,9 @@ run_list(
   'config::sshd',
   'ufw',
   'kube-prep',
+  # The USB LAN adapter's netplan reconfigure below can leave chrony's sources
+  # offline; this brings them back.
+  'config::chrony-onoffline',
   # Laptop host prep: the USB LAN adapter, ignore the lid switch so closing it
   # never suspends the node, and blank the console so the panel turns off.
   'node-specific::zelle',

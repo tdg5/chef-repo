@@ -40,6 +40,9 @@ run_list(
   'ufw',
   'kube-prep',
   'cluster-storage',
+  # The USB LAN adapter's netplan reconfigure below can leave chrony's sources
+  # offline; this brings them back.
+  'config::chrony-onoffline',
   # Laptop host prep: the USB LAN adapter, ignore the lid switch, keep the
   # Broadcom Wi-Fi off, the discrete Radeon in runtime power-off and the
   # console blanked so the panel turns off.
