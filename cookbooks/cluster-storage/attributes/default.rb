@@ -27,7 +27,8 @@
 #   'keep_awake'   (optional, HDD) true pins the drive spinning: a udev rule
 #                  sets APM 254 and no standby timer whenever it appears, since
 #                  the drive forgets both at power-off. For a drive whose
-#                  firmware spins itself down (see the recipe).
+#                  firmware spins itself down or keeps parking its heads (see
+#                  the recipe). Does nothing for a drive without APM.
 default['cluster_storage']['volumes'] = []
 
 # Per-volume fallbacks the recipe applies when an entry omits the key.

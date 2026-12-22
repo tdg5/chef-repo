@@ -76,12 +76,15 @@ cluster_storage_volumes = [
   # only copy of anything. It held a stale Ubuntu install, wiped before the first
   # converge, since the cookbook skips partitioning whenever -part1 already
   # exists. The provisioner creates per-PVC dirs at the mount root, so no
-  # pre-created subdirs.
+  # pre-created subdirs. At its default APM 128 it parked its heads about 340
+  # times a day (110,020 load cycles by 2026-12-22), so it is held at APM 254,
+  # which stops that.
   {
     'by_id' => 'ata-ST9750420AS_5WS1HQ20',
     'uuid' => '1deeb99a-9b51-48a5-9ea7-c6ed925ec216',
     'label' => 'cluster-bulk5',
     'mount_point' => '/srv/cluster-storage',
+    'keep_awake' => true,
   },
 ]
 default['cluster_storage']['volumes'] = cluster_storage_volumes
