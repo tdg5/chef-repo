@@ -12,6 +12,7 @@ cookbook 'kube-prep', path: '../cookbooks/kube-prep'
 cookbook 'liquidprompt', path: '../cookbooks/liquidprompt'
 cookbook 'node-specific', path: '../cookbooks/node-specific'
 cookbook 'simple-packages', path: '../cookbooks/simple-packages'
+cookbook 'smartd', path: '../cookbooks/smartd'
 cookbook 'swap', path: '../cookbooks/swap'
 cookbook 'ufw', path: '../cookbooks/ufw'
 cookbook 'vim_plugins', path: '../cookbooks/vim_plugins'
@@ -36,6 +37,7 @@ run_list(
   'config::sshd',
   'ufw',
   'kube-prep',
+  'smartd',
   'cluster-storage',
   'k3s::agent',
   'node-specific::power-on-after-outage'
@@ -135,3 +137,6 @@ default['bash']['bashrc']['extra_sources']['standard bash aliases'] = '~/.bash_a
 default['bash']['bashrc']['extra_sources']['extra, env dependent aliases'] = '~/.bash/extra_aliases'
 default['bash']['bashrc']['extra_sources']['liquidprompt'] = '/opt/liquidprompt/liquidprompt'
 default['bash']['bashrc']['extra_sources']['ssh agent'] = '~/.sshagentrc'
+
+# Hour (UTC) the weekly SMART self-tests start; staggered across the nodes.
+default['smartd']['start_hour'] = 6

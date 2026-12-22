@@ -1,0 +1,16 @@
+# Managed by Chef (smartd). Do not edit by hand.
+#
+# Every drive smartd finds:
+#   -d removable  don't fail when a card reader or USB drive is absent
+#   -a            log health, attribute, error-log and self-test changes
+#   -s            short self-test every Sunday; long self-test once a month, the
+#                 first drive on the 1st and each further drive a day later
+#                 (:024), so a node's drives never run long tests together (the
+#                 slowest, a 4 TB HDD, takes about 9 hours)
+#
+# No -m: nothing is emailed. No -n: a sleeping drive is woken for its check, as
+# smartctl-exporter's reads already do, so it can't sleep through its tests.
+# Drives without self-test support are only monitored.
+#
+# `smartd -q showtests` prints the resulting schedule.
+DEVICESCAN -d removable -a -s (S/../../7/<%= @short_hour %>|L/../01/./<%= @long_hour %>:024)
