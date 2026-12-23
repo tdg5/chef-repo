@@ -302,6 +302,120 @@ Converting an existing agent: stop and disable `k3s-agent` first, and move
 `rm -rf /var/lib/rancher/k3s`, which holds the node's local-path volumes and,
 on a server, its etcd data.
 
+## Encrypting Secrets in etcd
+
+The servers run with `secrets-encryption` and the `secretbox` provider, so k3s
+encrypts every Secret before it reaches etcd. Other objects, ConfigMaps
+included, stay plaintext. The key is in
+`/var/lib/rancher/k3s/server/cred/encryption-config.json` on each server and,
+locked with the **server token**, in etcd and every snapshot. A snapshot can't
+be restored without that token, so keep a copy of
+`/var/lib/rancher/k3s/server/token` off the servers.
+
+A new server that joins gets the key from the cluster; nothing extra to do.
+
+### Turning it on for a running cluster
+
+Rehearsed on 2026-12-22 on a throwaway three-server cluster at v1.37.0+k3s1.
+Order matters:
+
+- **`enable` comes before any converge.** A server that restarts with the flag
+  on a cluster where `enable` never ran makes up its own key, and the servers
+  can't read each other's Secrets.
+- **After `rotate-keys`, restart the other two servers at once.** Until they
+  restart they can't read Secrets (`StorageError: corrupt object`), and a
+  Secret written through them is stored in plaintext and stays that way.
+- **`Encryption Status: Enabled` doesn't mean every Secret is encrypted.** Only
+  `check_encrypted` below shows that.
+
+Steps marked **zelle** run there; it is the server that drives the change.
+crackbook is restarted first because it held the kube-vip VIP when this was
+written (`kubectl -n kube-system get lease plndr-cp-lock`); put the current
+holder first.
+
+0. **Prepare.** Save the server token off the servers. Pause kured, and merge no
+   k3s upgrade until the end. Open a root shell on all three servers. In the one
+   on **zelle**:
+
+   ```sh
+   D=/var/lib/rancher/k3s/server
+   ec() { etcdctl --endpoints=https://127.0.0.1:2379 --cacert=$D/tls/etcd/server-ca.crt \
+     --cert=$D/tls/etcd/client.crt --key=$D/tls/etcd/client.key "$@"; }
+   # Lists each Secret not stored encrypted. Prints names, never values.
+   check_encrypted() {
+     ec get /registry/secrets/ --prefix --keys-only | grep . | {
+       ok=0; bad=0
+       while read -r key; do
+         if ec get "$key" --print-value-only | head -c 21 | grep -aq '^k8s:enc:secretbox:v1:'
+         then ok=$((ok+1)); else bad=$((bad+1)); echo "PLAINTEXT $key"; fi
+       done
+       echo "encrypted: $ok, plaintext: $bad"
+     }
+   }
+   ec endpoint health --cluster      # three healthy members
+   check_encrypted                   # every Secret listed as PLAINTEXT
+   k3s etcd-snapshot save --name pre-encryption
+   ```
+
+1. **zelle:** `k3s secrets-encrypt enable`. `k3s secrets-encrypt status` fails
+   until the first restart; that is expected.
+2. **Converge zelle, then blackrock, then crackbook**, with fresh lockfiles (see
+   the header of `policyfiles/k3s-bare-metal-server.rb`). Each converge restarts
+   k3s. After each one, wait for three healthy members and for
+   `k3s secrets-encrypt status` to say `Disabled`, stage `start`, `All hashes
+   match`. This is a safe place to stop: nothing is encrypted yet.
+3. **zelle:** `k3s secrets-encrypt rotate-keys`. It took 37s in the rehearsal
+   and must print `keys rotated, reencryption finished`. If it fails, go to
+   [If rotate-keys is interrupted](#if-rotate-keys-is-interrupted).
+4. **At once:** `systemctl restart k3s` on crackbook, then blackrock, then
+   zelle, each as soon as the one before returns. Then wait for
+   `k3s secrets-encrypt status` on zelle to say `Enabled`, stage
+   `reencrypt_finished`, `All hashes match`.
+5. **zelle:** rewrite every Secret, which encrypts any written in plaintext
+   during step 4, and check:
+
+   ```sh
+   k3s kubectl get secrets -A -o json | k3s kubectl replace -f - | grep -vc ' replaced$'   # 0
+   check_encrypted                                                                         # plaintext: 0
+   ```
+
+   A `Conflict` error means something else updated that Secret meanwhile; run
+   the first command again.
+6. **Remove the old plaintext from etcd's file.** Until this is done every
+   snapshot still contains it. On **zelle**:
+
+   ```sh
+   ec compact --physical "$(ec endpoint status -w json | grep -o '"revision":[0-9]*' | head -1 | cut -d: -f2)"
+   ```
+
+   Then `ec defrag` on each server in turn (define `D` and `ec` there too),
+   checking `ec endpoint health --cluster` in between.
+7. **Take a new snapshot** (`k3s etcd-snapshot save --name post-encryption`) and
+   resume kured.
+8. **Delete the plaintext snapshots** once the new one is safe: everything older
+   in `/var/lib/rancher/k3s/server/db/snapshots` on all three servers, and the
+   copies in `/root/k3s-recovery/` on zelle. Named ones (`pre-*`, `post-*`)
+   never expire by themselves.
+
+### If rotate-keys is interrupted
+
+If the server running it dies partway, start k3s there again and restart the
+other two. No Secret was lost in the rehearsal: every server had the new key,
+and already-encrypted and still-plaintext Secrets were both readable. Status
+says `Enabled` although most Secrets are still plaintext. Continue from step 5.
+
+Later rotations are then refused with `invalid hash`, because k3s kept the hash
+of the old config. Deleting `encryption-state.json` doesn't help; k3s restores it
+from etcd. On **zelle**, once status says `Enabled`:
+
+```sh
+printf 'start-%s' "$(sha256sum $D/cred/encryption-config.json | cut -d' ' -f1)" > $D/cred/encryption-state.json
+k3s secrets-encrypt disable && k3s secrets-encrypt enable
+```
+
+Restart the other two servers, then zelle. `rotate-keys` works again; `disable`
+briefly stores Secrets in plaintext, so finish with steps 3 to 7.
+
 ## CoreDNS high availability
 
 k3s ships CoreDNS as a **single-replica** Deployment, so whenever that one pod is

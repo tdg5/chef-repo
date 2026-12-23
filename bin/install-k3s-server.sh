@@ -89,6 +89,9 @@ else
   #                              disabling it later uninstalls the chart and
   #                              deletes the CRDs, and every Gateway/Route with
   #                              them. (Older k3s ignores the unknown name.)
+  # Encrypt Secrets in etcd from the first boot, so no plaintext one is ever
+  # stored (turning it on later is a careful, multi-restart procedure):
+  #   --secrets-encryption --secrets-encryption-provider=secretbox
   # These are `k3s server`-only flags and are baked in here (not passed via
   # K3S_EXTRA_ARGS) so they (a) never reach the agent install, which would reject
   # them, and (b) carry to bare metal unchanged. See docs/k3s-cluster.md,
@@ -100,7 +103,8 @@ else
   # `k3s server` (k3s doesn't de-duplicate a flag set in both places). Keep the two
   # in step. See docs/k3s-cluster.md, "Node configuration after bootstrap".
   args=(server --write-kubeconfig-mode 644
-        --disable=traefik --disable=servicelb --disable=gateway-api-crd)
+        --disable=traefik --disable=servicelb --disable=gateway-api-crd
+        --secrets-encryption --secrets-encryption-provider=secretbox)
 
   if [ -n "${NODE_IP:-}" ]; then
     # Pick the interface that actually holds NODE_IP so flannel/k3s don't bind to
