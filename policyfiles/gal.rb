@@ -98,7 +98,7 @@ default['gal']['usb_nic']['mac'] = '9c:69:d3:bf:84:09'
 # gal is reserved for the dev jig setup that runs jig's cluster tests (it took
 # the role over from zelle in tdg5/infrastructure plans/cerberus-node-roles
 # feature 03), so it is a dedicated jig-worker node like iffy (`plan`) and
-# shadow-worker-1 (`phave`): the taint keeps everything but what tolerates
+# titan-worker-1 (`phave`): the taint keeps everything but what tolerates
 # `jig-worker=dev` off the node. The self-set `jig-worker=dev` label keeps the
 # cluster's `k3s-agent` Plan off it from registration. The operator then sets
 # `node-restriction.kubernetes.io/jig-worker=dev` by `kubectl label` (a kubelet
