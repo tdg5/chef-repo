@@ -46,6 +46,10 @@ run_list('etcdctl', 'ufw')
 #     for an unknown group version.
 #   etcd-expose-metrics: serve etcd's metrics (and /health) on node-ip:2381,
 #     unauthenticated, for Prometheus.
+#   etcd-s3, etcd-s3-config-secret: also upload every etcd snapshot to S3, with
+#     the bucket and key from that Secret in kube-system (see "etcd snapshots in
+#     S3" in docs/k3s-cluster.md). Only after secrets-encryption is on and the
+#     old plaintext is gone from etcd: a snapshot holds every Secret.
 #   secrets-encryption: encrypt Secrets in etcd, and so in etcd snapshots.
 #     DANGER on a cluster that has never had it on: run `k3s secrets-encrypt
 #     enable` on one server BEFORE converging any of them. Without that, each
@@ -66,6 +70,8 @@ run_list('etcdctl', 'ufw')
 default['k3s']['config'] = {
   'disable' => %w(gateway-api-crd servicelb traefik),
   'etcd-expose-metrics' => true,
+  'etcd-s3' => true,
+  'etcd-s3-config-secret' => 'k3s-etcd-snapshot-s3-config',
   'kube-apiserver-arg' => ['runtime-config=certificates.k8s.io/v1beta1=true'],
   'secrets-encryption' => true,
   'secrets-encryption-provider' => 'secretbox',
