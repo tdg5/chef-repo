@@ -107,7 +107,7 @@ default['ufw']['allow'] = [
 #
 # iffy hosts tdg5/jig's planning runs (tdg5/infrastructure's
 # workerpool-jig-plan-workers-iffy.yaml), so it is a dedicated jig-worker node
-# like shadow-worker-1: the taint keeps everything but that pool, atelet and the
+# like titan-worker-1: the taint keeps everything but that pool, atelet and the
 # DaemonSets that tolerate it off the node. The self-set `jig-worker=plan` label
 # keeps the cluster's `k3s-agent` Plan off it from registration; the operator
 # then sets `node-restriction.kubernetes.io/jig-worker=plan` by `kubectl label`

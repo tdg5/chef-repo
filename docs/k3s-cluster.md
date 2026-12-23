@@ -3,7 +3,7 @@
 The k3s install scripts (in `bin/`) and join runbooks for **cerberus**, the home
 [k3s](https://k3s.io) cluster. The control plane is three bare-metal servers
 with embedded etcd behind the kube-vip VIP `https://192.168.1.210:6443`; the
-workers are bare-metal hosts plus multipass VMs on the Phave Macs.
+workers are bare-metal hosts plus multipass VMs on a Phave Mac.
 
 | Node              | Role                               | LAN IP        |
 | ----------------- | ---------------------------------- | ------------- |
@@ -13,7 +13,6 @@ workers are bare-metal hosts plus multipass VMs on the Phave Macs.
 | `zendesk`         | worker: storage + primary general  | 192.168.1.119 |
 | `iffy`            | worker: jig plan runs              | 192.168.1.111 |
 | `gal`             | worker: jig dev suites             | 192.168.1.34  |
-| `shadow-worker-1` | worker: Phave (multipass VM)       | 192.168.1.16  |
 | `titan-worker-1`  | worker: Phave (multipass VM)       | 192.168.1.236 |
 | `titan-worker-2`  | worker: Phave (multipass VM)       | 192.168.1.93  |
 
@@ -180,9 +179,9 @@ The token's ID shows up in `ssh zelle sudo k3s token list`.
 
 ## Joining a multipass node (Phave Macs)
 
-Two Phave Macs join the cluster as three multipass VMs: `shadow-worker-1` at
-`192.168.1.16`, and on titan `titan-worker-1` at `192.168.1.236` and
-`titan-worker-2` at `192.168.1.93`. Each address is a DHCP reservation on the
+One Phave Mac, titan, joins the cluster as two multipass VMs: `titan-worker-1`
+at `192.168.1.236` and `titan-worker-2` at `192.168.1.93`. (A second Mac,
+shadow, ran `shadow-worker-1` until it was retired on 2026-12-23.) Each address is a DHCP reservation on the
 router for the VM's bridged MAC (`ip -o link show enp0s2` in the VM): chef
 pins k3s's `node-ip` to it. titan's two kept the addresses DHCP gave them at
 launch, reserved afterwards. Below, `<node>` stands for any of them. The
