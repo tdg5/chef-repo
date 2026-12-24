@@ -333,8 +333,10 @@ crackbook is restarted first because it held the kube-vip VIP when this was
 written (`kubectl -n kube-system get lease plndr-cp-lock`); put the current
 holder first.
 
-0. **Prepare.** Save the server token off the servers. Pause kured, and merge no
-   k3s upgrade until the end. Open a root shell on all three servers. In the one
+0. **Prepare.** Save the server token off the servers. Work outside kured's
+   window (weekdays 05:00-06:45 New York) and check that no node holds its lock:
+   the `kured/kured` DaemonSet has no `weave.works/kured-node-lock` annotation.
+   Merge no k3s upgrade until the end. Open a root shell on all three servers. In the one
    on **zelle**:
 
    ```sh
@@ -390,12 +392,37 @@ holder first.
 
    Then `ec defrag` on each server in turn (define `D` and `ec` there too),
    checking `ec endpoint health --cluster` in between.
-7. **Take a new snapshot** (`k3s etcd-snapshot save --name post-encryption`) and
-   resume kured.
+7. **Take a new snapshot** (`k3s etcd-snapshot save --name post-encryption`).
 8. **Delete the plaintext snapshots** once the new one is safe: everything older
    in `/var/lib/rancher/k3s/server/db/snapshots` on all three servers, and the
    copies in `/root/k3s-recovery/` on zelle. Named ones (`pre-*`, `post-*`)
    never expire by themselves.
+
+### Backing out
+
+Both ways were rehearsed on 2026-12-24 on the same kind of cluster, from the
+state after step 5. Leave the `secrets-encryption` flags in place for both.
+
+**Turn encryption off again (try this first).** Nothing is lost, and it doesn't
+need a snapshot. On **zelle** run `k3s secrets-encrypt disable`, then
+`systemctl restart k3s` on each server in turn. Then rewrite every Secret with
+the first command of step 5, which stores them in plaintext. Status says
+`Disabled`. To try again later: `enable`, restart all three, and go on from
+step 3.
+
+**Restore the `pre-encryption` snapshot,** only if Secrets can't be read. Every
+change to the cluster since the snapshot is lost.
+
+1. `systemctl stop k3s` on all three servers.
+2. **zelle:** `k3s server --cluster-reset
+   --cluster-reset-restore-path=$D/db/snapshots/<pre-encryption snapshot>`, then
+   `systemctl start k3s`.
+3. On each other server, one at a time: move `/var/lib/rancher/k3s/server/db`
+   aside and start k3s. `k3s secrets-encrypt status` can fail on zelle until both
+   are back.
+
+The old Secrets are plaintext again, but encryption is still on, so new ones are
+encrypted. Go on from step 5, or turn it off as above.
 
 ### If rotate-keys is interrupted
 
