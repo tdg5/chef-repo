@@ -90,10 +90,11 @@ refused "an already-enabled k3s.service" "${JOIN[@]}" K3S_UNIT_ENABLED=1
 
 run K3S_TOKEN="$TOKEN" INSTALL_K3S_SKIP_START=true || fail "default path exited non-zero: $(cat "$WORK_DIR/stderr")"
 args="$(tr '\n' ' ' < "$WORK_DIR/args.out")"
-for flag in --disable=traefik --disable=servicelb --disable=gateway-api-crd; do
+for flag in --disable=traefik --disable=servicelb --disable=gateway-api-crd \
+            --secrets-encryption --secrets-encryption-provider=secretbox; do
   case " $args" in *" $flag "*) ;; *) fail "default path dropped '$flag' (got '$args')" ;; esac
 done
-echo "ok: the default path still passes the three --disable flags"
+echo "ok: the default path still passes the --disable and --secrets-encryption flags"
 has_env INSTALL_K3S_CHANNEL=stable || fail "default path should install from the stable channel"
 lacks_env INSTALL_K3S_SKIP_ENABLE || fail "default path must not skip enabling the unit"
 echo "ok: the default path uses the stable channel and enables the unit"

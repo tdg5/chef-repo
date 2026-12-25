@@ -46,6 +46,14 @@ run_list('etcdctl', 'ufw')
 #     for an unknown group version.
 #   etcd-expose-metrics: serve etcd's metrics (and /health) on node-ip:2381,
 #     unauthenticated, for Prometheus.
+#   secrets-encryption: encrypt Secrets in etcd, and so in etcd snapshots.
+#     DANGER on a cluster that has never had it on: run `k3s secrets-encrypt
+#     enable` on one server BEFORE converging any of them. Without that, each
+#     server that restarts with this flag makes up its own key, and the servers
+#     can't read each other's Secrets. Follow "Encrypting Secrets in etcd" in
+#     docs/k3s-cluster.md.
+#   secrets-encryption-provider: secretbox, because Kubernetes advises against
+#     aescbc, k3s's default (padding-oracle attacks).
 #   tls-san: the shared control-plane VIP every bare-metal server answers on.
 # Every server must carry the same disable list and kube-apiserver-arg:
 # servicelb is a cluster-wide setting k3s checks when a server joins, and a
@@ -59,6 +67,8 @@ default['k3s']['config'] = {
   'disable' => %w(gateway-api-crd servicelb traefik),
   'etcd-expose-metrics' => true,
   'kube-apiserver-arg' => ['runtime-config=certificates.k8s.io/v1beta1=true'],
+  'secrets-encryption' => true,
+  'secrets-encryption-provider' => 'secretbox',
   'tls-san' => ['192.168.1.210'],
 }
 
