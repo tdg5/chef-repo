@@ -1,0 +1,23 @@
+# Managed by Chef (ups::client).
+
+# Log only: this node needs 0 supplies and the UPS counts as 0 of them, so upsmon
+# never decides to shut down. SHUTDOWNCMD only logs, in case it ever did.
+MONITOR <%= @ups_name %>@<%= @server %>:<%= @port %> 0 <%= @client['username'] %> <%= @client['password'] %> secondary
+MINSUPPLIES 0
+SHUTDOWNCMD "/usr/bin/logger -t ups-event -p daemon.err 'upsmon asked for a shutdown (log only)'"
+
+RUN_AS_USER nut
+POLLFREQ 5
+POLLFREQALERT 5
+HOSTSYNC 15
+DEADTIME 15
+FINALDELAY 5
+
+# upssched decides what to do and when (upssched.conf).
+NOTIFYCMD /usr/sbin/upssched
+NOTIFYFLAG ONLINE SYSLOG+EXEC
+NOTIFYFLAG ONBATT SYSLOG+EXEC
+NOTIFYFLAG LOWBATT SYSLOG+EXEC
+<% %w(FSD COMMOK COMMBAD SHUTDOWN REPLBATT NOCOMM NOPARENT).each do |event| -%>
+NOTIFYFLAG <%= event %> SYSLOG
+<% end -%>

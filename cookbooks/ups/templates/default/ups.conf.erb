@@ -1,0 +1,14 @@
+# Managed by Chef (ups::server).
+maxretry = 3
+
+[<%= @ups_name %>]
+  driver = usbhid-ups
+  port = auto
+  vendorid = <%= @usb['vendor_id'] %>
+  productid = <%= @usb['product_id'] %>
+  desc = "APC BX1500M"
+  # Call the battery low at these values rather than when the UPS says so, which
+  # is too late to shut hosts down in order.
+  ignorelb
+  override.battery.runtime.low = <%= @low_battery['runtime_seconds'] %>
+  override.battery.charge.low = <%= @low_battery['charge_percent'] %>
