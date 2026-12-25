@@ -10,6 +10,15 @@ root_username = node['root_user']['username']
 
 package 'nut-client' do
   options '--no-install-recommends'
+  notifies :run, 'execute[clear the failed first start]', :immediately
+end
+
+# Installing the package starts NUT before it is configured. It fails five times
+# within a second, and systemd then refuses every start for 10 seconds, the ones
+# below included.
+execute 'clear the failed first start' do
+  command 'systemctl stop nut-monitor; systemctl reset-failed nut-monitor || true'
+  action :nothing
 end
 
 file '/usr/local/sbin/ups-event' do
