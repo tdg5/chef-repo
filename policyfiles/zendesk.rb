@@ -16,6 +16,7 @@ cookbook 'simple-packages', path: '../cookbooks/simple-packages'
 cookbook 'smartd', path: '../cookbooks/smartd'
 cookbook 'swap', path: '../cookbooks/swap'
 cookbook 'ufw', path: '../cookbooks/ufw'
+cookbook 'ups', path: '../cookbooks/ups'
 cookbook 'vim_plugins', path: '../cookbooks/vim_plugins'
 cookbook 'vim_wrapper', path: '../cookbooks/vim_wrapper'
 
@@ -39,6 +40,8 @@ run_list(
   'cluster-storage',
   'nfs-server',
   'k3s::agent',
+  # Follows the UPS through java; only logs for now.
+  'ups::client',
   'node-specific::power-on-after-outage'
 )
 

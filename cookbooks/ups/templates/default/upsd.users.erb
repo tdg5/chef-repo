@@ -1,0 +1,5 @@
+# Managed by Chef (ups::server). This login can only read the UPS status, which
+# upsd also gives to anyone without a login.
+[<%= @client['username'] %>]
+  password = <%= @client['password'] %>
+  upsmon secondary

@@ -15,6 +15,7 @@ cookbook 'simple-packages', path: '../cookbooks/simple-packages'
 cookbook 'smartd', path: '../cookbooks/smartd'
 cookbook 'swap', path: '../cookbooks/swap'
 cookbook 'ufw', path: '../cookbooks/ufw'
+cookbook 'ups', path: '../cookbooks/ups'
 cookbook 'vim_plugins', path: '../cookbooks/vim_plugins'
 cookbook 'vim_wrapper', path: '../cookbooks/vim_wrapper'
 
@@ -46,6 +47,9 @@ run_list(
   # Laptop host prep: lid switch ignored, radios off, fan driven by mbpfan,
   # panel blanked.
   'node-specific::java',
+  # Reads the UPS over its USB cable and shares its status with the nodes that
+  # have no battery.
+  'ups::server',
   'node-specific::power-on-after-outage',
   'k3s::agent'
 )
@@ -88,8 +92,11 @@ default['cluster_storage']['volumes'] = [
 default['ufw']['forward_policy'] = 'ACCEPT'
 default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 
-# No host ufw.allow: the ufw cookbook's default allow list (SSH, flannel VXLAN,
-# kubelet, node-exporter, MetalLB memberlist) is exactly what an agent needs.
+# On top of the ufw cookbook's default allow list (Chef unions the two), which is
+# what an agent needs: NUT, for the nodes that follow the UPS (ups::server).
+default['ufw']['allow'] = [
+  { 'port' => 3493, 'proto' => 'tcp', 'comment' => 'NUT (UPS status) from LAN' },
+]
 
 # Declarative k3s node config. The server URL + secret token stay in the
 # manually-created k3s-agent.service.env; until k3s is installed, the k3s cookbook

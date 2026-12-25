@@ -1,0 +1,9 @@
+# Managed by Chef (ups::client).
+CMDSCRIPT /usr/local/sbin/ups-event
+PIPEFN /run/nut/upssched/upssched.pipe
+LOCKFN /run/nut/upssched/upssched.lock
+
+# A short outage does nothing; the timer is dropped when the power is back.
+AT ONBATT * START-TIMER on-battery <%= @act_after %>
+AT ONLINE * CANCEL-TIMER on-battery
+AT LOWBATT * EXECUTE low-battery
