@@ -442,6 +442,23 @@ k3s secrets-encrypt disable && k3s secrets-encrypt enable
 Restart the other two servers, then zelle. `rotate-keys` works again; `disable`
 briefly stores Secrets in plaintext, so finish with steps 3 to 7.
 
+## etcd snapshots in S3
+
+Each server takes a snapshot at 00:00 and 12:00 UTC, keeps its newest five
+locally, and uploads each one to `dev-onprem-home-cerberus-etcd-snapshots`. The
+bucket and its IAM user come from the infrastructure repo's
+`k3s-etcd-snapshots` Terraform root; its module README has the setup and the
+restore commands. k3s reads the bucket name and key from the
+`k3s-etcd-snapshot-s3-config` Secret in `kube-system`.
+
+- **S3 retention counts all three servers together**, unlike local retention.
+  `etcd-s3-retention` in the Secret is 84: three servers, twice a day, 14 days.
+- **If S3 is unreachable or the Secret is missing,** k3s still starts and
+  scheduled snapshots are still saved locally. A manual `k3s etcd-snapshot save`
+  fails without saving anything; add `--etcd-s3=false` to save locally.
+- Snapshots saved under another `--name` are uploaded too, and never expire by
+  themselves in either place.
+
 ## CoreDNS high availability
 
 k3s ships CoreDNS as a **single-replica** Deployment, so whenever that one pod is
