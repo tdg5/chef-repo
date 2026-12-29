@@ -32,12 +32,15 @@ if [ ! -f "$POLICY_FILE" ]; then
   exit 2
 fi
 
-# Lockfiles are gitignored and generated per-host, so generate one if it's
-# missing before exporting (which requires the lock).
-LOCK_FILE="$REPO_DIR/policyfiles/$NODE_NAME.lock.json"
-if [ ! -f "$LOCK_FILE" ]; then
-  echo "No lockfile at $LOCK_FILE; generating it..."
-  cinc install "$POLICY_FILE"
+# Lockfiles are gitignored and generated per-host, and the export below applies
+# what the lock says, not what the policyfile says. So rebuild the host's lock,
+# and those of the policies it includes, when any is missing or stale. That needs
+# the network (cinc asks the Supermarket even for local cookbooks); up-to-date
+# locks don't, so a converge still works offline. If the rebuild fails, stop:
+# converging would apply the old policy.
+if ! "$REPO_DIR/bin/update-policies.sh" --if-stale "$NODE_NAME"; then
+  echo "Could not rebuild the stale lockfiles for $NODE_NAME. Not converging." 1>&2
+  exit 1
 fi
 
 # The export holds only the policy's cookbooks. cinc export refuses a dir that
