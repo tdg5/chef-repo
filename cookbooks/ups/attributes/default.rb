@@ -27,5 +27,5 @@ default['ups']['client']['username'] = 'client'
 default['ups']['client']['password'] = 'not-a-secret'
 
 # How long the power must be out before a client acts, in seconds. A low battery
-# makes it act at once, whatever this says.
+# during an outage makes it act at once, whatever this says.
 default['ups']['client']['act_after_seconds'] = 300

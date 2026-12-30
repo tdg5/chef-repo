@@ -15,7 +15,22 @@ can't hear java during an outage.
 it would have shut down:
 
 - the power has been out for 5 minutes (`node['ups']['client']['act_after_seconds']`), or
-- the battery is low: under 8 minutes or 30% left (`node['ups']['low_battery']`).
+- the battery is low during an outage: under 8 minutes or 30% left
+  (`node['ups']['low_battery']`).
+
+The battery also reads as low while it recharges after a long outage. So on a low
+battery the client asks java for the UPS's status, and acts only if the UPS is on
+battery (`OB`). The other cases:
+
+- **The status can't be read:** it acts. Java reported the low battery seconds
+  earlier, so its silence more likely means the outage took it or the network down.
+- **The mains is on:** it logs that it ignored the low battery. NUT won't report it
+  again while it stays low, so the client also checks at the start of every outage,
+  and acts at once if the battery is already low. If the status can't be read then,
+  the 5 minutes still apply.
+- **A forced shutdown has been ordered (`FSD`):** it acts on a low battery even with
+  the mains on, since the UPS is about to cut its output. Nothing here orders one,
+  and the client doesn't act on `FSD` without a low battery.
 
 A client that loses contact with java during an outage still acts when its 5
 minutes are up, but it can't hear that the power came back. Real shutdowns have
