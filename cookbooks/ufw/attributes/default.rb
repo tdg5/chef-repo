@@ -19,9 +19,14 @@ default['ufw']['allow_from'] = []
 # A policyfile's `default['ufw']['allow']` does NOT replace this list: Chef
 # unions arrays set at default precedence, so every node gets these rules plus
 # its policy's. Keep this to the rules every node needs; a node-specific port
-# (e.g. NFSv4's 2049, zendesk only) goes in that node's policy. The recipe only
-# adds rules, so taking one out of here leaves it on converged nodes until it is
-# deleted by hand (`ufw delete allow from <cidr> to any port <port> proto <proto>`).
+# (e.g. NFSv4's 2049, zendesk only) goes in that node's policy. The exception is
+# a node whose policy includes k3s-bare-metal-server: its extra ports go in that
+# shared policy, because an array set in both an included and an including policy
+# fails the policy build with an attribute merge conflict.
+#
+# The recipe only adds rules, so taking one out of here leaves it on converged
+# nodes until it is deleted by hand
+# (`ufw delete allow from <cidr> to any port <port> proto <proto>`).
 default['ufw']['allow'] = [
   { 'port' => 22,    'proto' => 'tcp', 'comment' => 'SSH from LAN' },
   { 'port' => 8472,  'proto' => 'udp', 'comment' => 'k3s flannel VXLAN' },

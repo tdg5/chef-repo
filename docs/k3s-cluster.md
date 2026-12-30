@@ -209,7 +209,7 @@ on the bridged NIC back through it and the router.
 ```sh
 git clone https://github.com/tdg5/chef-repo.git ~/src/tdg5/chef-repo
 sudo ~/src/tdg5/chef-repo/bin/init-ubuntu.sh
-cd ~/src/tdg5/chef-repo && cinc install policyfiles/multipass-vm.rb && bin/run.sh <node>
+cd ~/src/tdg5/chef-repo && bin/run.sh <node>
 ```
 
 `init-ubuntu.sh` reuses that clone: it clones into the sudo user's
@@ -360,8 +360,8 @@ holder first.
 
 1. **zelle:** `k3s secrets-encrypt enable`. `k3s secrets-encrypt status` fails
    until the first restart; that is expected.
-2. **Converge zelle, then blackrock, then crackbook**, with fresh lockfiles (see
-   the header of `policyfiles/k3s-bare-metal-server.rb`). Each converge restarts
+2. **Converge zelle, then blackrock, then crackbook** (see the header of
+   `policyfiles/k3s-bare-metal-server.rb`). Each converge restarts
    k3s. After each one, wait for three healthy members and for
    `k3s secrets-encrypt status` to say `Disabled`, stage `start`, `All hashes
    match`. This is a safe place to stop: nothing is encrypted yet.

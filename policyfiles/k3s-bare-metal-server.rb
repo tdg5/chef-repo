@@ -12,14 +12,11 @@ cookbook 'ufw', path: '../cookbooks/ufw'
 # ufw.allow_from to the pod/service CIDRs and ufw.forward_policy ACCEPT, as every
 # cerberus node does). Bare-metal hosts are multi-user and run ufw.
 #
-# Converging a change here: bin/run.sh reuses existing lockfiles, and a host
-# that includes this policy also reads THIS policy's own lock, silently using a
-# stale one. A fresh converge deletes policyfiles/<host>.lock.json and
-# policyfiles/k3s-bare-metal-server.lock.json, runs
-# `cinc install policyfiles/k3s-bare-metal-server.rb`, then bin/run.sh. A
-# k3s.config change restarts k3s on every server it reaches, so converge one
-# server at a time and wait for the node to be Ready with three started etcd
-# members before the next.
+# Converging a change here: bin/run.sh rebuilds this policy's lockfile and the
+# host's when this file is newer than its lock (`bin/update-policies.sh <host>`
+# forces it). A k3s.config change restarts k3s on every server it reaches, so
+# converge one server at a time and wait for the node to be Ready with three
+# started etcd members before the next.
 # etcdctl: k3s bundles none, and member removal and recovery need it.
 run_list('etcdctl', 'ufw')
 

@@ -26,7 +26,7 @@ node['ufw']['allow'].each do |rule|
 
   execute "ufw allow #{port}/#{proto} from #{source}" do
     command "ufw allow from #{source} to any port #{port} proto #{proto} comment '#{comment}'"
-    not_if "ufw status | grep -qE '^#{port}/#{proto}[[:space:]]+ALLOW[[:space:]]+#{status_source}'"
+    not_if "ufw status | grep -qE '^#{port}/#{proto}[[:space:]]+ALLOW[[:space:]]+#{status_source}([[:space:]]|$)'"
   end
 end
 

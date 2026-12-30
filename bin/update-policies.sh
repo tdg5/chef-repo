@@ -1,10 +1,13 @@
 #!/bin/bash
 
-# Usage: update-policies.sh [POLICY_NAME...]
+# Usage: update-policies.sh [--if-stale] [POLICY_NAME...]
 #
 # With no arguments, updates the lock file of every policy in policyfiles/.
 # With one or more policy names (e.g. "titan"), updates only those policies and
 # the policies they include, directly or transitively, dependencies first.
+#
+# With --if-stale, updates them only when at least one of their lock files is
+# missing or stale, and otherwise does nothing, which needs no network.
 
 set -e -o pipefail
 
@@ -17,6 +20,48 @@ POLICY_FILES_DIR="$REPO_DIR/policyfiles"
 included_policy_names() {
   sed -nE "s/^[[:space:]]*include_policy[[:space:]]+['\"]([^'\"]+)['\"].*/\1/p" "$1"
 }
+
+# Prints a policy lock file's revision id. The lock's own comes first in the
+# file, before those of the policies it includes.
+lock_revision_id() {
+  sed -nE '/"revision_id"/{s/.*"revision_id": *"([^"]+)".*/\1/p;q;}' "$1"
+}
+
+# Prints why a policy file's lock file needs an update, or nothing if it doesn't
+stale_reason() {
+  local policy_file="$1"
+  local lock_file="${policy_file%.rb}.lock.json"
+  local included_name included_lock_file
+
+  if [ ! -f "$lock_file" ]; then
+    echo "$lock_file is missing"
+    return
+  fi
+  if [ "$policy_file" -nt "$lock_file" ]; then
+    echo "$policy_file is newer than its lock file"
+    return
+  fi
+  # A lock file holds a copy of what each included policy's lock file said when
+  # it was generated. Compare revisions, not times: `cinc export` rewrites the
+  # lock file it exports, so a stale one can be the newer file.
+  for included_name in $(included_policy_names "$policy_file"); do
+    included_lock_file="$POLICY_FILES_DIR/$included_name.lock.json"
+    if [ ! -f "$included_lock_file" ]; then
+      echo "$included_lock_file is missing"
+      return
+    fi
+    if ! grep -qF "\"$(lock_revision_id "$included_lock_file")\"" "$lock_file"; then
+      echo "$lock_file was generated from another revision of $included_name"
+      return
+    fi
+  done
+}
+
+IF_STALE=""
+if [ "$1" = "--if-stale" ]; then
+  IF_STALE=1
+  shift
+fi
 
 if [ $# -eq 0 ]; then
   REMAINING_POLICY_FILES=$(find "$POLICY_FILES_DIR" -name '*.rb')
@@ -45,6 +90,18 @@ else
     PENDING_POLICY_NAMES=$(echo "$PENDING_POLICY_NAMES" | xargs)
   done
   REMAINING_POLICY_FILES=$(printf '%s' "$SELECTED_POLICY_FILES")
+fi
+
+if [ -n "$IF_STALE" ]; then
+  STALE_REASONS=$(
+    for POLICY_FILE in $REMAINING_POLICY_FILES; do
+      stale_reason "$POLICY_FILE"
+    done
+  )
+  if [ -z "$STALE_REASONS" ]; then
+    exit 0
+  fi
+  echo "$STALE_REASONS"
 fi
 
 POLICY_FILES_COUNT=$(echo "$REMAINING_POLICY_FILES" | wc -l | tr -d ' ')
