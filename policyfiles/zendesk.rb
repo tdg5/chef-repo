@@ -127,15 +127,38 @@ cluster_storage_volumes = [
 ]
 default['cluster_storage']['volumes'] = cluster_storage_volumes
 
-# Export ONLY the nfs subtree to the LAN/cluster for RWX persistent volumes.
-# NFSv4 clients reach this on port 2049, opened by the ufw allow list below.
-default['nfs_server']['exports'] = [
+# The hosts that may mount the NFS export: every cluster node, by its node-ip. The
+# kubelet mounts an NFS volume from the node its pod runs on, and those pods aren't
+# pinned, so a node missing here leaves any that land on it in ContainerCreating.
+# Tainted nodes are listed too, since a pod can tolerate a taint. Both the export
+# and the ufw rules below are built from this list, and bin/nfs-clients-test.sh
+# checks it against the node-ip in every policy.
+# The ufw recipe only adds rules: removing a client here also needs, on zendesk,
+# `sudo ufw delete allow from <ip> to any port 2049 proto tcp`.
+nfs_clients = {
+  'zelle' => '192.168.1.122',
+  'blackrock' => '192.168.1.184',
+  'crackbook' => '192.168.1.124',
+  # The NFS provisioner runs on zendesk and mounts the export by this address.
+  'zendesk' => '192.168.1.119',
+  'iffy' => '192.168.1.111',
+  'gal' => '192.168.1.34',
+  'bigmac' => '192.168.1.12',
+  'boba' => '192.168.1.18',
+  'java' => '192.168.1.23',
+  'titan-worker-1' => '192.168.1.236',
+  'titan-worker-2' => '192.168.1.93',
+}
+
+# Export ONLY the nfs subtree, for the cluster's `nfs` StorageClass. NFSv4 clients
+# reach this on port 2049, opened by the ufw allow list below.
+default['nfs_server']['exports'] = nfs_clients.values.map do |ip|
   {
     'path' => '/srv/cluster-storage/nfs',
-    'network' => '192.168.1.0/24',
+    'network' => ip,
     'options' => 'rw,sync,no_subtree_check',
-  },
-]
+  }
+end
 
 # k3s networking: routed pod/service traffic needs FORWARD ACCEPT, and the pod
 # (10.42.0.0/16) and service (10.43.0.0/16) CIDRs are trusted for all ports.
@@ -143,10 +166,10 @@ default['ufw']['forward_policy'] = 'ACCEPT'
 default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 
 # Extend the cookbook default allow list (Chef unions the two) so SSH is
-# reachable from the internet and NFSv4 from the LAN:
+# reachable from the internet and NFSv4 from the clients above:
 # the router forwards external 61922 -> this host:22, and the forwarded packet
 # keeps the remote client's public source IP, so a LAN-scoped rule would drop it.
-# SSH therefore uses `from => 'any'`; everything else stays LAN-scoped. Password
+# SSH therefore uses `from => 'any'`; everything but NFSv4 stays LAN-scoped. Password
 # auth is disabled (config::sshd), so this is key-only exposure. NOTE: `from any`
 # also opens port 22 on IPv6 if the host has routable v6. MetalLB's speakers
 # gossip over memberlist on 7946 (UDP probes, TCP push/pull), LAN-scoped.
@@ -157,8 +180,9 @@ default['ufw']['allow'] = [
   { 'port' => 9100,  'proto' => 'tcp', 'comment' => 'k3s node-exporter scrape' },
   { 'port' => 7946,  'proto' => 'tcp', 'comment' => 'MetalLB memberlist' },
   { 'port' => 7946,  'proto' => 'udp', 'comment' => 'MetalLB memberlist' },
-  { 'port' => 2049,  'proto' => 'tcp', 'comment' => 'NFSv4 from LAN' },
-]
+] + nfs_clients.map do |client, ip|
+  { 'port' => 2049, 'proto' => 'tcp', 'from' => ip, 'comment' => "NFSv4 (#{client})" }
+end
 
 # Declarative k3s node config. Labels mirror what the agent was joined with
 # (--node-label); managing them here makes a rebuilt node come up labelled. The

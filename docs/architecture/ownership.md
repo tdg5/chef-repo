@@ -12,9 +12,9 @@ Drawn 2026-12-31 from commit `e54846f`.
 | `/etc/rancher/k3s/config.yaml` | `k3s` cookbook | Nobody | k3s's running flags, refreshed by a restart |
 | k3s unit file | The k3s installer | The `k3s` cookbook adds drop-ins | None |
 | k3s URL and join token (`*.service.env`) | Operator, through the install scripts | Nobody. Chef leaves it alone | None |
-| k3s version | tdg5/infrastructure, by its upgrade controller | The install scripts, once | Three settings here depend on it (F4) |
+| k3s version | tdg5/infrastructure, by its upgrade controller | The install scripts, once | The settings here listed in [Before a k3s upgrade](../k3s-cluster.md#before-a-k3s-upgrade) |
 | Live node labels and taints | The kubelet, from `config.yaml`, at registration | Operator, by `kubectl` | Selectors and tolerations in tdg5/infrastructure |
-| Node addresses | Router reservations, by the operator | `node-ip` in each policy repeats them | The etcd rules in the shared policy (checked by CI), the UPS client settings, `docs/k3s-cluster.md`, manifests in tdg5/infrastructure (F15) |
+| Node addresses | Router reservations, by the operator | `node-ip` in each policy repeats them | The etcd rules in the shared policy and the NFS clients in zendesk's (both checked by CI), the UPS client settings, `docs/k3s-cluster.md`, manifests in tdg5/infrastructure (F15) |
 | ufw rules | `ufw` cookbook, which only adds | Operator, who deletes by hand | None |
 | Data disks: partition, format, mount, fstab | `cluster-storage`, from the policy's volume list | Operator, who wipes and removes | The k3s mount guard (F3) |
 | NFS export | `nfs-server` and `cluster-storage` on zendesk | The provisioner in tdg5/infrastructure creates directories in it | None |

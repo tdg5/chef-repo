@@ -16,9 +16,10 @@ default['k3s']['config'] = {}
 # that failed to mount lets the kubelet serve the empty root-fs fallback dir, so
 # a workload silently runs on empty data. With it, k3s waits for (or fails on)
 # the mount instead -- while `nofail` still keeps the box booting and reachable.
-# Empty by default (no drop-in written); set the list in the policyfile,
-# typically to the cluster-storage mount points. Effective on the next k3s
-# start/boot -- applying it does not bounce the running service.
+# Empty by default (no drop-in; one from an earlier list is removed); set the
+# list in the policyfile, typically to the cluster-storage mount points.
+# Effective on the next k3s start/boot -- applying it does not bounce the
+# running service.
 default['k3s']['required_mounts'] = []
 
 # Upstream nameservers for pods that inherit the node's DNS (dnsPolicy

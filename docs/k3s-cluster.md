@@ -126,12 +126,94 @@ restarts k3s, restart CoreDNS to pick up the new upstreams:
 `kubectl -n kube-system rollout restart deploy coredns`. A server bootstrapped
 by `bin/install-k3s-server.sh` runs without the flag until its first converge.
 
+## Before a k3s upgrade
+
+The infrastructure repo upgrades k3s ([system-upgrade-controller][suc]'s
+runbook), but these settings here depend on the k3s release. Check each one
+against the target before its version is merged there. The commands need only
+the target's tag, and print what that release bundles:
+
+```sh
+T=v1.37.0+k3s1   # the target
+K3S=https://raw.githubusercontent.com/k3s-io/k3s/$T
+curl -fsSL "$K3S/go.mod" | grep -E '=> github.com/k3s-io/(containerd|etcd/server)/'
+```
+
+- **The `certificates.k8s.io/v1beta1` API**, turned on by `runtime-config` in
+  `policyfiles/k3s-bare-metal-server.rb`. kube-apiserver refuses to start on an
+  entry for a version it no longer knows.
+  - *Affected if* the target no longer serves it: Kubernetes 1.40 or later, as
+    of 1.37. `kubectl get clustertrustbundles.v1beta1.certificates.k8s.io` warns
+    with the release.
+  - *Then*, before the upgrade, move its client, Substrate, to `v1` in the
+    infrastructure repo, drop the `kube-apiserver-arg` entry, and converge the
+    servers one at a time.
+- **The containers' AppArmor profile**,
+  `cookbooks/kube-prep/files/default/cri-containerd.apparmor.d`: a copy of one
+  containerd version's default plus a fix, which containerd uses instead of its
+  own.
+  - *Affected if* the target's containerd differs from the version in the file's
+    header. Read that containerd's template, with `C` its version from above:
+
+    ```sh
+    C=v2.3.4-k3s1
+    curl -fsSL "https://raw.githubusercontent.com/k3s-io/containerd/$C/contrib/apparmor/template.go" \
+      | grep -F '//&unconfined'
+    ```
+
+  - *If that prints lines*, the fix is in. Once every node runs the target,
+    replace the recipe's `cookbook_file` and its `execute` with a `file` that
+    deletes `/etc/apparmor.d/cri-containerd.apparmor.d`. The loaded profile
+    stays until the node reboots.
+  - *If it prints nothing*, keep the file, and copy into it whatever else
+    changed in the template since the header's version.
+- **etcdctl's version**, `cookbooks/etcdctl/attributes/default.rb`.
+  - *Affected if* the etcd version printed above has another minor version.
+  - *Then* set the version and both checksums, from that etcd release's
+    `SHA256SUMS`, and converge the servers after the upgrade.
+- **gVisor's containerd drop-in**, `cookbooks/gvisor/recipes/default.rb`, on
+  gal: written to `config-v3.toml.d`, for the plugin
+  `io.containerd.cri.v1.runtime`.
+  - *Affected if* k3s's containerd template names another directory or plugin,
+    so that this no longer prints both:
+
+    ```sh
+    curl -fsSL "$K3S/pkg/agent/templates/templates.go" \
+      | grep -E "config-v[0-9]+\.toml\.d|containerd\.runtimes\.runc\]"
+    ```
+
+  - *Then* change the recipe's path and table names, and converge gal once it
+    runs the target. Until then, pods with the `gvisor` RuntimeClass don't start.
+- **The disabled components**, the `disable` list in
+  `policyfiles/k3s-bare-metal-server.rb`
+  ([why](#disabled-bundled-components-traefik-servicelb-gateway-api-crds)). k3s
+  deploys every component it bundles that isn't named there.
+  - *Affected if* the target's
+    [`manifests/`](https://github.com/k3s-io/k3s/tree/main/manifests) (pick its
+    tag) has a component the running release's doesn't, and the cluster must not
+    run it.
+  - *Then* add it to that list, to `bin/install-k3s-server.sh`, and to the list
+    `bin/check-policies.sh` expects, and converge the servers **before** the
+    upgrade.
+- **CoreDNS's two replicas**, set by `bin/customize-coredns.sh`.
+  - *Affected if* `manifests/coredns.yaml` in the target sets `replicas`, which
+    then wins.
+  - *Then* run the script again after the upgrade
+    ([CoreDNS high availability](#coredns-high-availability)).
+
+[suc]: https://github.com/tdg5/infrastructure/tree/main/kubernetes/services/system-upgrade-controller
+
 ## Joining a bare-metal agent
 
 As done for `gal` (cerberus feature 03, 2026-12-08). The node has a router
 reservation, Ubuntu server, and a chef policy ending in `k3s::agent` with its
 `node-ip` (and any labels and taint) in `k3s.config`.
 
+0. **Let it mount NFS volumes.** Add the node's `node-ip` to `nfs_clients` in
+   `policyfiles/zendesk.rb` and converge zendesk before the join. Pods using the
+   `nfs` StorageClass can land on any node, and each mounts zendesk's export from
+   the node it runs on. `bin/nfs-clients-test.sh` (run by CI) fails while a policy's
+   `node-ip` is missing from the list.
 1. **Bootstrap and converge.** On the node: `sudo bin/init-ubuntu.sh` (it
    sets up passwordless sudo and cinc and clones this repo over HTTPS to
    `~/src/tdg5/chef-repo`), then, in that clone, `bin/run.sh <node>`. That
@@ -204,6 +286,9 @@ lower metric than the bridged NIC's, so without it, replies to LAN clients
 leave through multipass's NAT; the cookbook answers connections that arrive
 on the bridged NIC back through it and the router.
 
+**NFS access.** Add the VM's address to zendesk's `nfs_clients` first, as in
+step 0 of [a bare-metal agent](#joining-a-bare-metal-agent).
+
 **First converge.** In the VM:
 
 ```sh
@@ -267,6 +352,9 @@ Its adapter is the same kind of USB adapter, also `en7`, so expect the
 undock finding to hold there too.
 
 ## Joining an HA control plane
+
+First add the server to `nfs_clients`, as in step 0 of
+[a bare-metal agent](#joining-a-bare-metal-agent).
 
 Adding a server to an existing control plane (instead of bootstrapping the
 first one) is a different call on `bin/install-k3s-server.sh`: set `K3S_URL` to the
