@@ -11,13 +11,15 @@ cookbook 'github-cli', path: '../cookbooks/github-cli'
 cookbook 'helm', path: '../cookbooks/helm'
 cookbook 'kubectl', path: '../cookbooks/kubectl'
 cookbook 'kustomize', path: '../cookbooks/kustomize'
+cookbook 'swap', path: '../cookbooks/swap'
 
 run_list(
   'claude-code',
   'github-cli',
   'kubectl',
   'kustomize',
-  'helm'
+  'helm',
+  'swap::zram'
 )
 
 username = 'tdg5'
