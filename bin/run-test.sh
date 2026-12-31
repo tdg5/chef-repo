@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Test which policy lock files run.sh rebuilds before it converges. It runs
-# copies of run.sh and update-policies.sh in a scratch repo with stub `cinc`,
+# Test which policy lock files run.sh rebuilds before it converges, and what it
+# records about each run. It runs copies of run.sh and update-policies.sh in a scratch repo with stub `cinc`,
 # `cinc-client` and `sudo`, so nothing is converged and no network, root or cinc
 # is needed.
 set -euo pipefail
@@ -12,10 +12,13 @@ WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 
 export CALLS="$WORK_DIR/calls"
+# The records as they were while cinc-client ran.
+export DURING="$WORK_DIR/during"
 STUBS="$WORK_DIR/stubs"
 REPO="$WORK_DIR/repo"
 POLICIES="$REPO/policyfiles"
-mkdir "$STUBS"
+export CONVERGE_RECORD_DIR="$WORK_DIR/records"
+mkdir "$STUBS" "$DURING"
 
 # Stub `cinc`: a lock's revision is a checksum of the policyfile and of the
 # included locks' revisions. Like the real one, `update` fails when an included
@@ -49,6 +52,9 @@ STUB
 cat > "$STUBS/cinc-client" <<'STUB'
 #!/bin/sh
 echo converge >> "$CALLS"
+cp "$CONVERGE_RECORD_DIR"/last-* "$DURING" 2>/dev/null
+[ -z "${KILL_RUN:-}" ] || kill -KILL "$PPID"
+exit "${CLIENT_STATUS:-0}"
 STUB
 cat > "$STUBS/sudo" <<'STUB'
 #!/bin/sh
@@ -60,7 +66,7 @@ chmod +x "$STUBS"/*
 # built. Times are set explicitly so no case depends on the clock.
 setup() {
   local name
-  rm -rf "$REPO"
+  rm -rf "$REPO" "$CONVERGE_RECORD_DIR"
   mkdir -p "$REPO/bin" "$POLICIES"
   cp "$SCRIPT_DIR/run.sh" "$SCRIPT_DIR/update-policies.sh" "$REPO/bin/"
   echo "name 'base'" > "$POLICIES/base.rb"
@@ -163,5 +169,95 @@ expect "a rebuild that fails halfway stops the converge" 1 "$REBUILD"
 : > "$CALLS"
 run
 expect "the run after it rebuilds again" 0 "$REBUILD,$CONVERGE"
+
+# recorded <case> <file> <key=value>...
+recorded() {
+  local case="$1" file="$2" want
+  shift 2
+  for want in "$@"; do
+    if ! grep -qxF "$want" "$file" 2>/dev/null; then
+      echo "FAIL: $case: no '$want' in $(basename "$file"):" >&2
+      cat "$file" >&2 || true
+      FAILED=1
+      return
+    fi
+  done
+  echo "ok: $case"
+}
+
+# absent <case> <file>
+absent() {
+  if [ -e "$2" ]; then
+    echo "FAIL: $1: $(basename "$2") exists" >&2
+    FAILED=1
+  else
+    echo "ok: $1"
+  fi
+}
+
+LAST="$CONVERGE_RECORD_DIR/last-converge"
+SUCCESS="$CONVERGE_RECORD_DIR/last-success"
+WHY_RUN="$CONVERGE_RECORD_DIR/last-why-run"
+
+# The scratch repo as a git checkout, with its locks ignored as in this one.
+commit_repo() {
+  echo '*.lock.json' > "$REPO/.gitignore"
+  git -C "$REPO" init -q
+  git -C "$REPO" add .
+  git -C "$REPO" -c user.name=test -c user.email=test@example.com \
+    -c commit.gpgsign=false commit -qm test --no-verify
+  COMMIT="$(git -C "$REPO" rev-parse HEAD)"
+}
+
+setup
+commit_repo
+run
+recorded "a converge is recorded with its commit" "$LAST" policy=host mode=converge \
+  result=ok exit_status=0 "commit=$COMMIT" uncommitted_changes=no
+recorded "a converge that worked is the last success" "$SUCCESS" result=ok "commit=$COMMIT"
+recorded "a run says it is running until it ends" "$DURING/last-converge" result=running finished=
+
+cp "$LAST" "$WORK_DIR/before"
+run --why-run
+recorded "a why-run is recorded on its own" "$WHY_RUN" mode=why-run result=ok
+if cmp -s "$LAST" "$WORK_DIR/before"; then
+  echo "ok: a why-run leaves the last converge's record alone"
+else
+  echo "FAIL: a why-run changed the last converge's record" >&2
+  FAILED=1
+fi
+
+touch "$REPO/cookbook-notes.txt"
+run
+recorded "a file a converge doesn't use isn't an uncommitted change" "$LAST" uncommitted_changes=no
+FIRST="$COMMIT"
+edit host
+git -C "$REPO" -c user.name=test -c user.email=test@example.com \
+  -c commit.gpgsign=false commit -qam second --no-verify
+edit host
+CLIENT_STATUS=3 run
+expect "a failed converge keeps cinc-client's exit status" 3 "$(paste -sd, "$CALLS")"
+recorded "a failed converge is recorded" "$LAST" result=failed exit_status=3 uncommitted_changes=yes
+recorded "a failed converge leaves the last success alone" "$SUCCESS" result=ok "commit=$FIRST"
+
+setup
+edit base
+OFFLINE_FOR=base run
+recorded "a converge stopped by a stale lock is recorded" "$LAST" result=failed exit_status=1 \
+  commit=unknown uncommitted_changes=unknown
+absent "a run that never worked leaves no last success" "$SUCCESS"
+
+setup
+KILL_RUN=1 run
+recorded "a killed converge is still marked as running" "$LAST" result=running
+absent "a killed converge is no success" "$SUCCESS"
+
+# A plain file where the directory should be makes every write fail.
+setup
+touch "$CONVERGE_RECORD_DIR"
+run
+expect "a record that can't be written doesn't fail the converge" 0 "$CONVERGE"
+grep -q 'Warning: could not record' "$WORK_DIR/out" || { echo "FAIL: no warning" >&2; FAILED=1; }
+rm -f "$CONVERGE_RECORD_DIR"
 
 exit "$FAILED"
