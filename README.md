@@ -12,5 +12,6 @@ The cerberus k3s cluster's install scripts and join runbooks:
 
 The UPS the cluster runs on, and how the nodes follow it: [docs/ups.md](docs/ups.md).
 
-`bin/check-policies.sh` checks the k3s servers' policies, `bin/lint.sh` the Ruby
-style, and `bin/*-test.sh` the scripts and some of the recipes. CI runs them all.
+`bin/check-policies.sh` checks the policies of the bare-metal k3s nodes,
+`bin/lint.sh` the Ruby style, and `bin/*-test.sh` the scripts and some of the
+recipes. CI runs them all.

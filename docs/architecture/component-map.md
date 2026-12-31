@@ -47,7 +47,7 @@ The six agent policies include no shared policy. Each lists its cookbooks and ru
 | A policy depends on cookbooks, never the reverse | Policyfile structure | Yes |
 | Settings common to the k3s servers live only in the shared policy | `policyfiles/k3s-bare-metal-server.rb:23-27` | Yes, checked by `bin/check-policies.sh` |
 | ufw rules every node needs live in the cookbook, extras in the policy | `cookbooks/ufw/attributes/default.rb:19-25` | No: three policies repeat the defaults (F12 in the 2026-12-31 review) |
-| ufw rules are applied before k3s starts | `bin/check-policies.sh` | Yes on the servers, where it is checked. The agents' run lists have the same order, unchecked |
+| ufw rules are applied before k3s starts | `bin/check-policies.sh` | Yes on the bare-metal nodes, where it is checked. The Phave VMs run no ufw |
 | Flags for k3s come only from `config.yaml` | `cookbooks/k3s/resources/node.rb` | Yes after the first converge |
 | What several machines need is a shared recipe, not a copy | `node-specific::power-on-after-outage` is the one example | No (F6, F7) |
 

@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  # Builds the k3s servers' policy locks, which needs supermarket.chef.io.
+  # Builds the bare-metal k3s nodes' policy locks, which needs supermarket.chef.io.
   check-policies:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -29,7 +29,7 @@ jobs:
           echo "$CINC_SHA256  $RUNNER_TEMP/cinc.deb" | sha256sum -c -
           sudo dpkg -i "$RUNNER_TEMP/cinc.deb"
 
-      - name: Check the k3s server policies
+      - name: Check the k3s node policies
         run: bin/check-policies.sh
 
   # The scripts' self-tests: no root, network, secrets or real host.
