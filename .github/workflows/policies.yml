@@ -1,0 +1,54 @@
+name: Policies
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # Builds the k3s servers' policy locks, which needs supermarket.chef.io.
+  check-policies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # The version cookstyle.yml's Cookstyle comes from. bin/install-cinc.sh
+      # doesn't fit: it takes the newest 26.x, unverified, and adds the client.
+      # The checksum is the one Cinc publishes for this package:
+      # https://omnitruck.cinc.sh/stable/cinc-workstation/metadata?v=26.1.0&p=ubuntu&pv=24.04&m=x86_64
+      - name: Install Cinc Workstation
+        env:
+          CINC_URL: https://packages.cinc.sh/files/stable/cinc-workstation/26.1.0/ubuntu/24.04/cinc-workstation_26.1.0-1_amd64.deb
+          CINC_SHA256: 8f122c493d52141a2135ef231ca3586c5bc2526cdbf12a7cca665c4e1953af21
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/cinc.deb" "$CINC_URL"
+          echo "$CINC_SHA256  $RUNNER_TEMP/cinc.deb" | sha256sum -c -
+          sudo dpkg -i "$RUNNER_TEMP/cinc.deb"
+
+      - name: Check the k3s server policies
+        run: bin/check-policies.sh
+
+  # The scripts' self-tests: no root, network, secrets or real host.
+  self-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # cluster-storage-test.sh partitions a disk image with sgdisk.
+      - name: Install gdisk
+        run: sudo apt-get update && sudo apt-get install -y gdisk
+
+      - name: Run bin/*-test.sh
+        run: |
+          failed=0
+          for test in bin/*-test.sh; do
+            echo "::group::$test"
+            "$test" || { echo "::error::$test failed"; failed=1; }
+            echo "::endgroup::"
+          done
+          exit "$failed"
