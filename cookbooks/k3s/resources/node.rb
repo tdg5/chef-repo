@@ -106,16 +106,26 @@ action :configure do
   # PV / local-path volume when a `nofail` disk failed to mount. We do NOT restart
   # here -- the dependency only matters at the next start, and bouncing k3s would
   # needlessly disrupt running pods on a stateful node.
-  file "#{drop_in_dir}/10-require-storage-mounts.conf" do
-    content "# Managed by Chef (k3s cookbook). Do not edit by hand.\n" \
-            "[Unit]\n" \
-            "RequiresMountsFor=#{required_mounts.join(' ')}\n"
-    mode '0644'
-    owner 'root'
-    group 'root'
-    only_if { ::File.exist?(unit_path) }
-    not_if { required_mounts.empty? }
-    notifies :run, "execute[#{service_name} systemctl daemon-reload]", :immediately
+  # With no required mount the drop-in is removed, so that a node whose last data
+  # disk left its policy doesn't keep waiting for that disk.
+  storage_mounts_drop_in = "#{drop_in_dir}/10-require-storage-mounts.conf"
+
+  if required_mounts.empty?
+    file storage_mounts_drop_in do
+      action :delete
+      notifies :run, "execute[#{service_name} systemctl daemon-reload]", :immediately
+    end
+  else
+    file storage_mounts_drop_in do
+      content "# Managed by Chef (k3s cookbook). Do not edit by hand.\n" \
+              "[Unit]\n" \
+              "RequiresMountsFor=#{required_mounts.join(' ')}\n"
+      mode '0644'
+      owner 'root'
+      group 'root'
+      only_if { ::File.exist?(unit_path) }
+      notifies :run, "execute[#{service_name} systemctl daemon-reload]", :immediately
+    end
   end
 
   # Keep k3s enabled on boot. Guarded so a node that hasn't run the manual

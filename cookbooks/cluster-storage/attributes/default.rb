@@ -6,6 +6,10 @@
 # disk; a disk that holds anything but its volume fails the converge untouched.
 # Wipe a used disk by hand first: its partitions, then the disk itself.
 #
+# Taking a volume out of the list doesn't unmount it or remove its /etc/fstab
+# entry: the cookbook no longer knows about it. Do both by hand, then run
+# `systemctl daemon-reload`.
+#
 # The concrete disk list is node-specific and MUST be set in the policyfile;
 # there is no sane default. Each entry in node['cluster_storage']['volumes'] is:
 #

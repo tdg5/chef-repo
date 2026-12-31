@@ -72,7 +72,8 @@ volumes.each do |vol|
     only_if { disk.state == :partitioned }
   end
 
-  # 3. Mount point and persistent mount by UUID.
+  # 3. Mount point and persistent mount by UUID. The fstab entry outlives the
+  #    volume's place in the list; remove it by hand (see attributes/default.rb).
   directory mount_point do
     recursive true
     mode '0755'
