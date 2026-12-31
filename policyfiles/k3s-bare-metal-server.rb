@@ -16,7 +16,8 @@ cookbook 'ufw', path: '../cookbooks/ufw'
 # host's when this file is newer than its lock (`bin/update-policies.sh <host>`
 # forces it). A k3s.config change restarts k3s on every server it reaches, so
 # converge one server at a time and wait for the node to be Ready with three
-# started etcd members before the next.
+# started etcd members before the next. bin/run.sh refuses to converge a server
+# while an etcd member is unhealthy, but it can't stop two runs started at once.
 # etcdctl: k3s bundles none, and member removal and recovery need it.
 run_list('etcdctl', 'ufw')
 

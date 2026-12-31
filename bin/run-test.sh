@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Test which policy lock files run.sh rebuilds before it converges, and what it
-# records about each run. It runs copies of run.sh and update-policies.sh in a scratch repo with stub `cinc`,
+# records about each run, and when it refuses to converge a k3s server. It runs copies of run.sh and update-policies.sh in a scratch repo with stub `cinc`,
 # `cinc-client` and `sudo`, so nothing is converged and no network, root or cinc
 # is needed.
 set -euo pipefail
@@ -18,6 +18,8 @@ STUBS="$WORK_DIR/stubs"
 REPO="$WORK_DIR/repo"
 POLICIES="$REPO/policyfiles"
 export CONVERGE_RECORD_DIR="$WORK_DIR/records"
+export K3S_SERVER_DIR="$WORK_DIR/k3s-server"
+export ETCD_WAIT_SECONDS=0
 mkdir "$STUBS" "$DURING"
 
 # Stub `cinc`: a lock's revision is a checksum of the policyfile and of the
@@ -56,6 +58,15 @@ cp "$CONVERGE_RECORD_DIR"/last-* "$DURING" 2>/dev/null
 [ -z "${KILL_RUN:-}" ] || kill -KILL "$PPID"
 exit "${CLIENT_STATUS:-0}"
 STUB
+# Stub `etcdctl`: healthy, unless the call's number is in UNHEALTHY_CALLS.
+cat > "$STUBS/etcdctl" <<'STUB'
+#!/bin/sh
+echo etcd-health >> "$CALLS"
+call="$(grep -c etcd-health "$CALLS")"
+case " ${UNHEALTHY_CALLS:-} " in
+  *" $call "*) echo "member is unhealthy"; exit 1 ;;
+esac
+STUB
 cat > "$STUBS/sudo" <<'STUB'
 #!/bin/sh
 exec "$@"
@@ -66,7 +77,7 @@ chmod +x "$STUBS"/*
 # built. Times are set explicitly so no case depends on the clock.
 setup() {
   local name
-  rm -rf "$REPO" "$CONVERGE_RECORD_DIR"
+  rm -rf "$REPO" "$CONVERGE_RECORD_DIR" "$K3S_SERVER_DIR"
   mkdir -p "$REPO/bin" "$POLICIES"
   cp "$SCRIPT_DIR/run.sh" "$SCRIPT_DIR/update-policies.sh" "$REPO/bin/"
   echo "name 'base'" > "$POLICIES/base.rb"
@@ -259,5 +270,52 @@ run
 expect "a record that can't be written doesn't fail the converge" 0 "$CONVERGE"
 grep -q 'Warning: could not record' "$WORK_DIR/out" || { echo "FAIL: no warning" >&2; FAILED=1; }
 rm -f "$CONVERGE_RECORD_DIR"
+
+# A machine whose k3s has an etcd member of its own.
+setup_server() {
+  setup
+  mkdir -p "$K3S_SERVER_DIR/db/etcd/member"
+}
+
+setup_server
+run
+expect "a server converges between two etcd checks" 0 "export host,etcd-health,converge,etcd-health"
+
+setup_server
+UNHEALTHY_CALLS=1 run
+expect "a server doesn't converge while an etcd member is down" 1 "export host,etcd-health"
+grep -q 'skip-etcd-check' "$WORK_DIR/out" || { echo "FAIL: the override isn't named" >&2; FAILED=1; }
+recorded "the refusal is recorded" "$LAST" result=failed exit_status=1
+
+setup_server
+UNHEALTHY_CALLS=2 ETCD_WAIT_SECONDS=30 run
+expect "a server's converge waits for etcd to recover" 0 \
+  "export host,etcd-health,converge,etcd-health,etcd-health"
+recorded "a converge etcd recovered from is a success" "$SUCCESS" result=ok
+
+setup_server
+UNHEALTHY_CALLS=2 run
+expect "a converge fails when etcd doesn't recover" 1 "export host,etcd-health,converge,etcd-health"
+absent "a converge etcd didn't recover from is no success" "$SUCCESS"
+
+setup_server
+CLIENT_STATUS=3 run
+expect "a server's failed converge keeps cinc-client's exit status" 3 "export host,etcd-health,converge"
+
+setup_server
+UNHEALTHY_CALLS="1 2" run --skip-etcd-check
+expect "--skip-etcd-check converges a server whatever etcd says" 0 "$CONVERGE"
+
+setup_server
+UNHEALTHY_CALLS=1 run --why-run
+expect "a server's why-run doesn't ask etcd" 0 "$CONVERGE"
+
+setup_server
+run --why-run --skip-etcd-check
+expect "options can be combined" 0 "$CONVERGE"
+
+setup
+run --nonsense
+expect "an unknown option is refused" 2 ""
 
 exit "$FAILED"
