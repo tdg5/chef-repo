@@ -3,11 +3,17 @@
 # manual setup from plan-zendesk-to-k8s.md Phase 2.4, extended to the SSD tier
 # and extra bulk HDDs added later.
 #
-# SAFETY: the partition and format steps are guarded so they only ever run on a
-# blank disk. Once a disk's -part1 partition and the labelled filesystem exist,
-# both steps are skipped -- so re-running chef, listing an already-provisioned
-# disk, or reinstalling the OS while keeping a data disk never reformats live
-# data.
+# SAFETY: the partition and format steps only ever run on a blank disk. Before
+# each one, at converge time, ClusterStorage::Disk (libraries/disk.rb) looks for
+# signatures on the disk and its partitions:
+#   - The volume, by its UUID: both steps are skipped, whatever its label, so
+#     re-running chef, listing an already-provisioned disk, or reinstalling the OS
+#     while keeping a data disk never reformats live data.
+#   - Nothing: the disk is partitioned and formatted.
+#   - Only the empty partition step 1 makes: an earlier converge stopped there, so
+#     the disk is formatted.
+#   - Anything else, or a disk that is missing or can't be read: the converge fails,
+#     saying what was found, and the disk is left as it was.
 
 volumes = node['cluster_storage']['volumes']
 defaults = node['cluster_storage']['defaults']
@@ -34,16 +40,26 @@ volumes.each do |vol|
   disk_device = "/dev/disk/by-id/#{by_id}"
   part_device = "#{disk_device}-part1"
 
-  # 1. Single GPT partition spanning the whole disk; GPT name == label.
+  disk = ClusterStorage::Disk.new(disk_device, uuid: uuid, label: label)
+
+  # 1. Single GPT partition spanning the whole disk; GPT name == label. Waits for
+  #    udev to make the partition's by-id link, which the next steps use.
+  read_partitions = "partprobe #{disk_device} && udevadm settle"
+
   execute "partition #{label} disk" do
     command "sgdisk --zap-all #{disk_device} && " \
             "sgdisk -n 1:0:0 -t 1:8300 -c 1:#{label} #{disk_device} && " \
-            "partprobe #{disk_device}"
-    not_if { ::File.exist?(part_device) }
+            "#{read_partitions}"
+    only_if { disk.state == :blank }
   end
 
-  # 2. Format with a stable label and a pinned UUID. Guarded on the labelled
-  #    filesystem already existing, so it never reformats a provisioned disk.
+  # An earlier converge can have stopped before the kernel saw the partition.
+  execute "read #{label} disk's partitions" do
+    command read_partitions
+    only_if { disk.state == :partitioned && !::File.exist?(part_device) }
+  end
+
+  # 2. Format with a stable label and a pinned UUID.
   mkfs_command =
     if fstype == 'ext4'
       "mkfs.ext4 -m #{reserve} -L #{label} -U #{uuid} #{part_device}"
@@ -53,7 +69,7 @@ volumes.each do |vol|
 
   execute "format #{label} disk" do
     command mkfs_command
-    not_if "blkid -L #{label}"
+    only_if { disk.state == :partitioned }
   end
 
   # 3. Mount point and persistent mount by UUID.

@@ -2,14 +2,16 @@
 # SSD tier, ...) at stable mount points for Kubernetes persistent volumes
 # (local-path today, the NFS export for the bulk subtree). Each disk gets a
 # single GPT partition, is formatted with a stable label and pinned UUID, and is
-# mounted by UUID. The destructive partition/format steps are guarded so they
-# only run on a blank disk.
+# mounted by UUID. The destructive partition/format steps only run on a blank
+# disk; a disk that holds anything but its volume fails the converge untouched.
+# Wipe a used disk by hand first: its partitions, then the disk itself.
 #
 # The concrete disk list is node-specific and MUST be set in the policyfile;
 # there is no sane default. Each entry in node['cluster_storage']['volumes'] is:
 #
 #   'by_id'        (required) stable /dev/disk/by-id name (survives sd* reorder)
-#   'uuid'         (required) filesystem UUID, pinned at format time (mkfs -U)
+#   'uuid'         (required) filesystem UUID, pinned at format time (mkfs -U).
+#                  A disk holding it is taken as provisioned
 #   'label'        (required) filesystem + GPT partition label
 #   'mount_point'  (required) absolute mount path
 #   'fstype'       (optional) defaults to ['defaults']['fstype'] below

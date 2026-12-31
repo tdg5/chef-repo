@@ -9,7 +9,9 @@ fi
 
 # Install cinc workstation
 # From: https://cinc.sh/start/workstation/
-if ! `which knife`; then
+# Look for `cinc`, which only Workstation has. The client package removes the link
+# to Workstation's `knife`.
+if ! command -v cinc >/dev/null; then
   ARCHITECTURE=$(uname -m)
   if [ $ARCHITECTURE = 'arm64' -o $ARCHITECTURE = 'aarch64' ]; then
     OPERATING_SYSTEM=$(uname -s)
@@ -29,6 +31,8 @@ fi
 
 # Install cinc client
 # From: https://cinc.sh/start/client/
-if ! `which cinc-client`; then
+# Workstation puts a cinc-client of its own on PATH, so look for the client
+# package's.
+if ! command -v /opt/cinc/bin/cinc-client >/dev/null; then
   curl -L https://omnitruck.cinc.sh/install.sh | bash -s -- -v 18
 fi
