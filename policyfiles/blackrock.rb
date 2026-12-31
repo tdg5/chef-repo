@@ -142,7 +142,9 @@ default['k3s']['config'] = {
 # lifted. The k3s cookbook writes the drop-in (10-require-storage-mounts.conf)
 # under k3s.service.d only once /etc/systemd/system/k3s.service exists, i.e.
 # after the server install, so the conversion converges a second time to place
-# it.
+# it. To lift the guard, take the disk out of cluster_storage_volumes above and
+# converge, which removes the drop-in but doesn't start k3s: if k3s is down, run
+# `systemctl start k3s`. Then remove the disk's /etc/fstab entry by hand.
 default['k3s']['required_mounts'] =
   cluster_storage_volumes.map { |vol| vol['mount_point'] }
 
