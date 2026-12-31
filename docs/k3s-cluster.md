@@ -413,9 +413,10 @@ step 3.
 change to the cluster since the snapshot is lost.
 
 1. `systemctl stop k3s` on all three servers.
-2. **zelle:** `k3s server --cluster-reset
+2. **zelle:** `k3s server --cluster-reset --etcd-s3=false
    --cluster-reset-restore-path=$D/db/snapshots/<pre-encryption snapshot>`, then
-   `systemctl start k3s`.
+   `systemctl start k3s`. Without `--etcd-s3=false` it exits with an error, since
+   `config.yaml` turns S3 on (tested 2026-12-31 in throwaway containers).
 3. On each other server, one at a time: move `/var/lib/rancher/k3s/server/db`
    aside and start k3s. `k3s secrets-encrypt status` can fail on zelle until both
    are back.
