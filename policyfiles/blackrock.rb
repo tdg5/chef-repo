@@ -46,9 +46,10 @@ run_list(
   # The USB LAN adapter's netplan reconfigure below can leave chrony's sources
   # offline; this brings them back.
   'config::chrony-online',
-  # Laptop host prep: the USB LAN adapter, ignore the lid switch, keep the
-  # Broadcom Wi-Fi off, the discrete Radeon in runtime power-off and the
-  # console blanked so the panel turns off.
+  'node-specific::usb-lan',
+  # Laptop host prep: ignore the lid switch, keep the Broadcom Wi-Fi off, the
+  # discrete Radeon in runtime power-off and the console blanked so the panel
+  # turns off.
   'node-specific::blackrock',
   # Follows the UPS through java; only logs for now.
   'ups::client',
@@ -112,11 +113,11 @@ default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 # attribute merge conflict). k3s.service.env, written by install-k3s-server.sh at the conversion, holds
 # K3S_URL and the server token; until k3s is installed, the k3s cookbook only writes this
 # config.yaml. `node-ip` pins the node to its LAN IPv4 (192.168.1.184 on the USB
-# adapter enx9c69d32871ea, MAC 9c:69:d3:28:71:ea; must stay stable, i.e. a
-# router DHCP reservation), as every cerberus node does, so k3s doesn't also
+# adapter enx9c69d32871ea), as every cerberus node does, so k3s doesn't also
 # pick up a rotating DHCPv6 address as a secondary node IP. flannel follows
 # node-ip's interface. The onboard eno1 (192.168.1.129) was the node IP until
-# 2026-12-05 and is being retired (see node-specific::blackrock).
+# 2026-12-05 and is retired. node-specific::usb-lan gives the adapter this
+# address, and the router's DHCP reservation keeps it out of the pool.
 # `node-tier=light`, like crackbook: an untainted control-plane server that also
 # takes always-on, low-CPU services, which heavier workloads should avoid in
 # favour of the primary-tier nodes.
@@ -145,6 +146,11 @@ default['k3s']['config'] = {
 # it.
 default['k3s']['required_mounts'] =
   cluster_storage_volumes.map { |vol| vol['mount_point'] }
+
+# The USB gigabit adapter (ASIX) is the only cabled NIC; see node-specific::usb-lan.
+# The onboard one is unused.
+default['usb_lan']['mac'] = '9c:69:d3:28:71:ea'
+default['usb_lan']['unused_adapter'] = 'eno1'
 
 # consoleblank timeout (seconds) appended to the kernel cmdline; blanks the
 # internal panel since the node runs headless.

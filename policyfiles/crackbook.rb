@@ -36,6 +36,10 @@ run_list(
   'ufw',
   'kube-prep',
   'smartd',
+  # The USB LAN adapter's netplan reconfigure below can leave chrony's sources
+  # offline; this brings them back.
+  'config::chrony-online',
+  'node-specific::usb-lan',
   # Laptop-specific host prep: clamshell lid-ignore, radios off, fan control,
   # powertop/governor/backlight tuning, USB-NIC autosuspend exemption. See
   # plan-2016-macbook-to-k8s.md Phase 2 (in the infrastructure repo).
@@ -83,11 +87,12 @@ default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 # tainted by hand (cerberus feature 02, T3). The k3s add-ons that tolerate the
 # taint (coredns, local-path-provisioner, metrics-server) and the
 # system-upgrade-controller may still run here (feature 02, D1).
-# `node-ip` pins the node to its LAN IPv4 (192.168.1.124; must stay stable, i.e.
-# a router DHCP reservation), as every cerberus node does. Unset, k3s also
-# auto-detects the host's DHCPv6 address as a secondary node IP; the cluster is
-# IPv4-only, and once that v6 lease rotates the kubelet errors on every status
-# sync ("failed to validate secondaryNodeIP"). Changing this restarts
+# `node-ip` pins the node to its LAN IPv4 (192.168.1.124 on the USB
+# adapter), as every cerberus node does; node-specific::usb-lan gives the adapter
+# this address, and the router's DHCP reservation keeps it out of the pool.
+# Unset, k3s also auto-detects the host's DHCPv6 address as a secondary node IP;
+# the cluster is IPv4-only, and once that v6 lease rotates the kubelet errors on
+# every status sync ("failed to validate secondaryNodeIP"). Changing this restarts
 # k3s on converge (running pods survive: KillMode=process).
 # `kubelet-arg` reserves CPU/memory for the system and for k3s (the server,
 # etcd included). Reservations are per host, so the shared policy sets none.
@@ -109,6 +114,10 @@ default['k3s']['config'] = {
 # of USB autosuspend by id so powertop never drops the node to NotReady.
 default['crackbook']['usb_nic']['id_vendor'] = '0bda'
 default['crackbook']['usb_nic']['id_product'] = '8153'
+
+# Its MAC; see node-specific::usb-lan. The installer's file names an adapter that
+# has since been replaced, so this one has no netplan id there to merge with.
+default['usb_lan']['mac'] = 'a0:ce:c8:d6:5b:f5'
 
 # PCI address of the PCH device whose AFTERG3_EN bit
 # node-specific::power-on-after-outage clears at boot to power back on after an

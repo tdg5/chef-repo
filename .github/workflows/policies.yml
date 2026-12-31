@@ -39,9 +39,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # cluster-storage-test.sh partitions a disk image with sgdisk.
-      - name: Install gdisk
-        run: sudo apt-get update && sudo apt-get install -y gdisk
+      # cluster-storage-test.sh partitions a disk image with sgdisk, and
+      # usb-lan-test.sh has netplan merge its files.
+      - name: Install gdisk and netplan
+        run: sudo apt-get update && sudo apt-get install -y gdisk netplan.io
 
       - name: Run bin/*-test.sh
         run: |

@@ -102,3 +102,8 @@ default['ufw']['allow'] = [
 end + [
   { 'port' => 2381, 'proto' => 'tcp', 'comment' => 'etcd metrics scrape' },
 ]
+
+# The LAN's router. Setting it makes node-specific::usb-lan, which every server
+# runs, configure the server's node-ip, default route and nameservers itself, so
+# the control plane starts and keeps its addresses without a DHCP server.
+default['usb_lan']['gateway'] = '192.168.1.1'
