@@ -132,6 +132,11 @@ As done for `gal` (cerberus feature 03, 2026-12-08). The node has a router
 reservation, Ubuntu server, and a chef policy ending in `k3s::agent` with its
 `node-ip` (and any labels and taint) in `k3s.config`.
 
+0. **Let it mount NFS volumes.** Add the node's `node-ip` to `nfs_clients` in
+   `policyfiles/zendesk.rb` and converge zendesk before the join. Pods using the
+   `nfs` StorageClass can land on any node, and each mounts zendesk's export from
+   the node it runs on. `bin/nfs-clients-test.sh` (run by CI) fails while a policy's
+   `node-ip` is missing from the list.
 1. **Bootstrap and converge.** On the node: `sudo bin/init-ubuntu.sh` (it
    sets up passwordless sudo and cinc and clones this repo over HTTPS to
    `~/src/tdg5/chef-repo`), then, in that clone, `bin/run.sh <node>`. That
@@ -204,6 +209,9 @@ lower metric than the bridged NIC's, so without it, replies to LAN clients
 leave through multipass's NAT; the cookbook answers connections that arrive
 on the bridged NIC back through it and the router.
 
+**NFS access.** Add the VM's address to zendesk's `nfs_clients` first, as in
+step 0 of [a bare-metal agent](#joining-a-bare-metal-agent).
+
 **First converge.** In the VM:
 
 ```sh
@@ -267,6 +275,9 @@ Its adapter is the same kind of USB adapter, also `en7`, so expect the
 undock finding to hold there too.
 
 ## Joining an HA control plane
+
+First add the server to `nfs_clients`, as in step 0 of
+[a bare-metal agent](#joining-a-bare-metal-agent).
 
 Adding a server to an existing control plane (instead of bootstrapping the
 first one) is a different call on `bin/install-k3s-server.sh`: set `K3S_URL` to the
