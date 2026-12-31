@@ -44,8 +44,9 @@ run_list(
   # The USB LAN adapter's netplan reconfigure below can leave chrony's sources
   # offline; this brings them back.
   'config::chrony-online',
-  # Laptop host prep: the USB LAN adapter, ignore the lid switch so closing it
-  # never suspends the node, and blank the console so the panel turns off.
+  'node-specific::usb-lan',
+  # Laptop host prep: ignore the lid switch so closing it never suspends the
+  # node, and blank the console so the panel turns off.
   'node-specific::zelle',
   'node-specific::power-on-after-outage',
   'k3s::server'
@@ -81,11 +82,12 @@ default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 # keys come from k3s-bare-metal-server). k3s.service.env, written by install-k3s-server.sh at the conversion, holds
 # K3S_URL and the server token; until k3s is installed, the k3s cookbook
 # only writes this config.yaml. `node-ip` pins the node to its LAN IPv4
-# (192.168.1.122 on the USB adapter enx9c69d3bdb872, MAC 9c:69:d3:bd:b8:72; must
-# stay stable, i.e. a router DHCP reservation), as every cerberus node does, so
-# k3s doesn't also pick up a rotating DHCPv6 address as a secondary node IP.
+# (192.168.1.122 on the USB adapter enx9c69d3bdb872), as every cerberus node
+# does, so k3s doesn't also pick up a rotating DHCPv6 address as a secondary node IP.
 # flannel follows node-ip's interface. The onboard enp4s0f2 (192.168.1.89) was
-# the node IP until 2026-12-05 and is retired (see node-specific::zelle). `node-tier=light`, like
+# the node IP until 2026-12-05 and is retired. node-specific::usb-lan gives the
+# adapter this address, and the router's DHCP reservation keeps it out of the
+# pool. `node-tier=light`, like
 # crackbook: an older 4C/8T, 16 GiB worker that heavier workloads should avoid
 # in favour of the primary-tier nodes. No required_mounts: zelle carries no
 # cluster storage.
@@ -111,6 +113,12 @@ default['k3s']['config'] = {
   'node-ip' => '192.168.1.122',
   'node-label' => ['node-tier=light'],
 }
+
+# The USB gigabit adapter (ASIX) is the only cabled NIC; see node-specific::usb-lan.
+# The onboard one is unused.
+default['usb_lan']['mac'] = '9c:69:d3:bd:b8:72'
+default['usb_lan']['netplan_id'] = 'usb-eth'
+default['usb_lan']['unused_adapter'] = 'enp4s0f2'
 
 # consoleblank timeout (seconds) appended to the kernel cmdline; blanks the
 # internal panel since the node runs headless with the lid shut.

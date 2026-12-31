@@ -20,6 +20,28 @@ default['crackbook']['blacklist_modules'] = %w( brcmfmac brcmfmac_wcc b43 wl btu
 # internal panel since the box runs clamshell (lid closed).
 default['crackbook']['consoleblank'] = 60
 
+# --- usb-lan (shared by the cerberus nodes on a USB network adapter) ---------
+# Consumed by recipes/usb-lan.rb; each policyfile that runs it sets these for its
+# node.
+
+# The USB adapter's MAC, which also names the interface (enx<mac>).
+default['usb_lan']['mac'] = nil
+
+# The netplan id of the USB adapter in the installer's 00-installer-config.yaml,
+# when that file has one, so that netplan merges the two definitions instead of
+# writing a second networkd unit for the same adapter. nil uses the interface
+# name.
+default['usb_lan']['netplan_id'] = nil
+
+# The netplan id of an onboard adapter with no cable, which the boot must not
+# wait for. nil if the node has none.
+default['usb_lan']['unused_adapter'] = nil
+
+# The LAN's router. Set, the node holds its address (k3s's node-ip), this default
+# route and its nameservers (k3s.nameservers) without a DHCP server; nil, the
+# adapter uses DHCP. The k3s servers get it from policyfiles/k3s-bare-metal-server.rb.
+default['usb_lan']['gateway'] = nil
+
 # --- power-on-after-outage (shared by the bare-metal cerberus nodes) ---------
 # Consumed by recipes/power-on-after-outage.rb; each policyfile that runs it
 # sets these for its node.

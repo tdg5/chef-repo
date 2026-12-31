@@ -51,8 +51,9 @@ run_list(
   # The USB LAN adapter's netplan reconfigure below can leave chrony's sources
   # offline; this brings them back.
   'config::chrony-online',
-  # Laptop host prep: the USB LAN adapter, ignore the lid switch so closing it
-  # never suspends the node, and blank the console so the panel turns off.
+  'node-specific::usb-lan',
+  # Laptop host prep: ignore the lid switch so closing it never suspends the
+  # node, and blank the console so the panel turns off.
   'node-specific::gal',
   'node-specific::power-on-after-outage',
   'k3s::agent'
@@ -81,10 +82,12 @@ default['ufw']['allow_from'] = ['10.42.0.0/16', '10.43.0.0/16']
 # No host ufw.allow: the ufw cookbook's default allow list (SSH, flannel VXLAN,
 # kubelet, node-exporter, MetalLB memberlist) is exactly what an agent needs.
 
-# The USB gigabit adapter (ASIX), gal's only cabled NIC. Its MAC keys the
-# netplan match and names the interface (enx9c69d3bf8409) in
-# node-specific::gal.
-default['gal']['usb_nic']['mac'] = '9c:69:d3:bf:84:09'
+# The USB gigabit adapter (ASIX), gal's only cabled NIC; see
+# node-specific::usb-lan. The onboard one is unused: the installer's file gives it
+# `dhcp4: false`, since a stale onboard lease once took gal's replies off the LAN.
+default['usb_lan']['mac'] = '9c:69:d3:bf:84:09'
+default['usb_lan']['netplan_id'] = 'usb-eth'
+default['usb_lan']['unused_adapter'] = 'enp58s0f1'
 
 # Declarative k3s node config. The server URL + secret token stay in the
 # manually-created k3s-agent.service.env; until k3s is installed, the k3s cookbook

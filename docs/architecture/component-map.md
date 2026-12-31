@@ -23,7 +23,7 @@ flowchart TB
     host[Host prep: ufw, kube-prep, swap, smartd, cluster-storage, nfs-server, ups, config sshd and chrony]
     kube[Cluster: k3s, etcdctl, gvisor]
     shell[Shell: bash_config, vim_plugins, vim_wrapper, liquidprompt, config git, vim and tmux]
-    spec[node-specific: one recipe per machine, plus power-on-after-outage]
+    spec[node-specific: one recipe per machine, plus power-on-after-outage and usb-lan]
     tools[Tools: helm, kustomize, sops, argocd and others]
   end
   run --> upd
@@ -49,7 +49,7 @@ The six agent policies include no shared policy. Each lists its cookbooks and ru
 | ufw rules every node needs live in the cookbook, extras in the policy | `cookbooks/ufw/attributes/default.rb:19-25` | No: three policies repeat the defaults (F12 in the 2026-12-31 review) |
 | ufw rules are applied before k3s starts | `bin/check-policies.sh` | Yes on the servers, where it is checked. The agents' run lists have the same order, unchecked |
 | Flags for k3s come only from `config.yaml` | `cookbooks/k3s/resources/node.rb` | Yes after the first converge |
-| What several machines need is a shared recipe, not a copy | `node-specific::power-on-after-outage` is the one example | No (F6, F7) |
+| What several machines need is a shared recipe, not a copy | `node-specific::power-on-after-outage` and `node-specific::usb-lan` | No (F6, F7) |
 
 ## Largest cookbooks
 

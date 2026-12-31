@@ -17,7 +17,10 @@ workers are bare-metal hosts plus multipass VMs on a Phave Mac.
 | `titan-worker-2`  | worker: Phave (multipass VM)       | 192.168.1.93  |
 
 Every address is a router DHCP reservation, and chef pins each node's k3s
-`node-ip` to it. `kubectl get nodes -o wide` is the source of truth; this
+`node-ip` to it. The three servers also configure their address, default route
+and nameservers themselves (`node-specific::usb-lan`), so the control plane
+doesn't need the router's DHCP; their reservations stay, to keep the addresses
+out of its pool. `kubectl get nodes -o wide` is the source of truth; this
 table is a snapshot (2026-12-08). The roles and the moves that led to them are
 in the infrastructure repo's `plans/cerberus-node-roles/`.
 
