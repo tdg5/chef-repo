@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Test what install-cinc.sh installs: it runs a copy of the script with a stub
-# `curl` in place of Cinc's installer and stub Cinc programs, so nothing is
+# `curl` in place of Cinc's installer and fake Cinc packages, so nothing is
 # installed or converged and no network or root is needed.
 set -euo pipefail
 
@@ -11,31 +11,37 @@ WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
 export CALLS="$WORK_DIR/calls"
 BIN="$WORK_DIR/bin"
-CLIENT="$WORK_DIR/opt/cinc/bin/cinc-client"
+OPT="$WORK_DIR/opt"
 
-# The copy skips the root check and looks for the client under $WORK_DIR.
-sed -e 's/\[ \$EUID -ne 0 \]/false/' -e "s#/opt/cinc/#$WORK_DIR/opt/cinc/#g" \
+# The copy skips the root check, looks for packages under $WORK_DIR, and wants
+# versions that don't change when the real ones do.
+sed -e 's/\[ \$EUID -ne 0 \]/false/' -e "s#/opt/#$OPT/#g" \
+  -e 's/^WORKSTATION_VERSION=.*/WORKSTATION_VERSION=26.1.0/' \
+  -e 's/^CLIENT_VERSION=.*/CLIENT_VERSION=18.12.1/' \
   "$SCRIPT_DIR/install-cinc.sh" > "$WORK_DIR/install-cinc.sh"
 
-# stub <path>: a program that records that it ran.
-stub() {
-  printf '#!/bin/sh\necho "ran %s" >> "$CALLS"\n' "$(basename "$1")" > "$1"
-  chmod +x "$1"
+# package <project> <version>: install a fake package. Like the real ones, it
+# points cinc-client on PATH at its own.
+package() {
+  mkdir -p "$OPT/$1/bin"
+  printf '%s %s\n\nComponent  Installed Version\n' "$1" "$2" > "$OPT/$1/version-manifest.txt"
+  printf '#!/bin/sh\necho "ran cinc-client" >> "$CALLS"\n' > "$OPT/$1/bin/cinc-client"
+  chmod +x "$OPT/$1/bin/cinc-client"
+  ln -sf "$OPT/$1/bin/cinc-client" "$BIN/cinc-client"
 }
 
 # setup: a host with no Cinc. Only the system tools the script needs are on PATH,
 # so the test host's own Cinc isn't found.
 setup() {
-  rm -rf "$BIN" "$WORK_DIR/opt"
-  mkdir -p "$BIN" "$(dirname "$CLIENT")"
-  ln -s "$(command -v bash)" "$(command -v uname)" "$(command -v which)" "$BIN/"
+  rm -rf "$BIN" "$OPT"
+  mkdir -p "$BIN"
+  ln -s "$(command -v bash)" "$(command -v sort)" "$BIN/"
   # Prints an "installer" that records what it was asked to install.
   cat > "$BIN/curl" <<'STUB'
 #!/bin/sh
-echo 'case "$*" in *cinc-workstation*) echo "install workstation" ;; *) echo "install client" ;; esac >> "$CALLS"'
+echo 'echo "$*" >> "$CALLS"'
 STUB
-  printf '#!/bin/sh\nexec "$@"\n' > "$BIN/sudo"
-  chmod +x "$BIN/curl" "$BIN/sudo"
+  chmod +x "$BIN/curl"
   : > "$CALLS"
 }
 
@@ -55,25 +61,39 @@ expect() {
   fi
 }
 
-setup
-expect 'a new host gets Workstation, then the client' 'install workstation,install client'
+WORKSTATION='-P cinc-workstation -v 26.1.0'
+CLIENT='-P cinc -v 18.12.1'
 
-# As the two packages leave it: the client's removes Workstation's knife link.
 setup
-stub "$BIN/cinc"
-stub "$CLIENT"
-stub "$BIN/cinc-client"
+expect 'a new host gets Workstation, then the client' "$WORKSTATION,$CLIENT"
+
+setup
+package cinc-workstation 26.1.0
+package cinc 18.12.1
 expect 'a rerun installs and runs nothing' ''
 
 setup
-stub "$BIN/cinc"
-stub "$BIN/knife"
-stub "$BIN/cinc-client"
-expect "Workstation's own cinc-client doesn't stand in for the client" 'install client'
+package cinc-workstation 24.4.1064
+package cinc 18.4.12
+expect 'older versions are upgraded' "$WORKSTATION,$CLIENT"
 
 setup
-stub "$CLIENT"
-stub "$BIN/cinc-client"
-expect 'a host with only the client gets Workstation' 'install workstation'
+package cinc-workstation 26.1.0
+package cinc 18.4.12
+expect 'an older client is upgraded alone' "$CLIENT"
+
+setup
+package cinc-workstation 26.4.2
+package cinc 18.13.0
+expect 'newer versions are left alone' ''
+
+setup
+package cinc-workstation 26.1.0
+expect "Workstation's own cinc-client doesn't stand in for the client" "$CLIENT"
+
+setup
+package cinc 18.12.1
+package cinc-workstation 26.1.0
+expect "the client is installed again if PATH has Workstation's cinc-client" "$CLIENT"
 
 exit "$FAILED"

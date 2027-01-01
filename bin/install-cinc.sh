@@ -1,38 +1,45 @@
 #!/bin/bash
 
+# Install Cinc Workstation and Cinc Client, or upgrade them if they're older than
+# the versions below. To upgrade a machine, raise a version here and rerun this.
+# A newer version than the one here is left alone.
+
 set -e -o pipefail
+
+# The Workstation that CI uses, in .github/workflows/policies.yml, and whose
+# Cookstyle .github/workflows/cookstyle.yml installs. Change them together.
+WORKSTATION_VERSION=26.1.0
+CLIENT_VERSION=18.12.1
 
 if [ $EUID -ne 0 ]; then
   echo "This script must be run as root" 1>&2
   exit 1
 fi
 
-# Install cinc workstation
+# is_current <project> <version>: whether the package is installed, at that
+# version or a newer one. Its manifest starts with a line like "cinc 18.12.1".
+is_current() {
+  local installed
+  [ -f "/opt/$1/version-manifest.txt" ] || return 1
+  read -r _ installed _ < "/opt/$1/version-manifest.txt" || return 1
+  [ -n "$installed" ] && printf '%s\n' "$2" "$installed" | sort -V -C
+}
+
+# install <project> <version>
+install() {
+  curl -fsSL https://omnitruck.cinc.sh/install.sh | bash -s -- -P "$1" -v "$2"
+}
+
 # From: https://cinc.sh/start/workstation/
-# Look for `cinc`, which only Workstation has. The client package removes the link
-# to Workstation's `knife`.
-if ! command -v cinc >/dev/null; then
-  ARCHITECTURE=$(uname -m)
-  if [ $ARCHITECTURE = 'arm64' -o $ARCHITECTURE = 'aarch64' ]; then
-    OPERATING_SYSTEM=$(uname -s)
-    if [ "$OPERATING_SYSTEM" = 'Darwin' ]; then
-      # For some reason the install can't find the right download on MacOS + ARM64
-      curl -L https://omnitruck.cinc.sh/install.sh | sudo bash -s -- -P cinc-workstation -v 24 -l 'https://downloads.cinc.sh/files/stable/cinc-workstation/24.4.1064/mac_os_x/11/cinc-workstation-24.4.1064-1.arm64.dmg'
-    elif [ "$OPERATING_SYSTEM" = 'Linux' ]; then
-      curl -L https://omnitruck.cinc.sh/install.sh | bash -s -- -P cinc-workstation -v 26
-    fi
-  else
-    curl -L https://omnitruck.cinc.sh/install.sh | bash -s -- -P cinc-workstation -v 26
-  fi
+if ! is_current cinc-workstation "$WORKSTATION_VERSION"; then
+  install cinc-workstation "$WORKSTATION_VERSION"
 fi
 
-# Install cinc client after cinc workstation since it often has newer versions
-# of things than the workstation package. This may not be stable.
-
-# Install cinc client
+# Install the client after Workstation. Workstation has a cinc-client of its own,
+# often an older one, and whichever package is installed last is the one that
+# `cinc-client` on PATH runs. So install the client again if PATH has Workstation's.
 # From: https://cinc.sh/start/client/
-# Workstation puts a cinc-client of its own on PATH, so look for the client
-# package's.
-if ! command -v /opt/cinc/bin/cinc-client >/dev/null; then
-  curl -L https://omnitruck.cinc.sh/install.sh | bash -s -- -v 18
+if ! is_current cinc "$CLIENT_VERSION" ||
+  ! [ "$(command -v cinc-client)" -ef /opt/cinc/bin/cinc-client ]; then
+  install cinc "$CLIENT_VERSION"
 fi

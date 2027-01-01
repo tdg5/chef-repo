@@ -16,8 +16,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The version cookstyle.yml's Cookstyle comes from. bin/install-cinc.sh
-      # doesn't fit: it takes the newest 26.x, unverified, and adds the client.
+      # The version cookstyle.yml's Cookstyle comes from, and the one
+      # bin/install-cinc.sh installs. That script doesn't fit here: it adds the
+      # client, and trusts the checksum it downloads.
       # The checksum is the one Cinc publishes for this package:
       # https://omnitruck.cinc.sh/stable/cinc-workstation/metadata?v=26.1.0&p=ubuntu&pv=24.04&m=x86_64
       - name: Install Cinc Workstation
