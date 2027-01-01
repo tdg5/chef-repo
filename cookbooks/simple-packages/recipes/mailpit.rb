@@ -25,6 +25,8 @@ elsif platform?('ubuntu')
   archive_file tarball do
     destination install_directory
     not_if { ::File.exist?(binary) }
+    # A dry run doesn't download the archive, and archive_file fails without it.
+    not_if { Chef::Config[:why_run] && !::File.exist?(tarball) }
   end
 
   link '/usr/local/bin/mailpit' do
