@@ -7,10 +7,8 @@ include_policy 'kubernetes-client', path: '.'
 include_policy 'dotnet-sdk', path: '.'
 
 cookbook 'noop', path: '../cookbooks/noop'
-cookbook 'azure-cli', path: '../cookbooks/azure-cli'
 
 run_list(
-  'azure-cli',
   'noop'
 )
 
@@ -28,3 +26,7 @@ default['root_user'] = {
   group: 'admin',
   username: 'root',
 }
+
+default['zsh']['zshrc']['extra_sources']['.NET global tools'] = '~/.shell/dotnet-tools'
+# Written by the Unity CLI's installer, not by Chef.
+default['zsh']['zshrc']['extra_sources']['Unity CLI'] = '~/.unity/env'

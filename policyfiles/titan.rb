@@ -6,11 +6,13 @@ include_policy 'macos-base', path: '.'
 include_policy 'kubernetes-client', path: '.'
 include_policy 'golang', path: '.'
 
+cookbook 'azure-cli', path: '../cookbooks/azure-cli'
 cookbook 'brew-cask', path: '../cookbooks/brew-cask'
 cookbook 'simple-packages', path: '../cookbooks/simple-packages'
 cookbook 'snowflake-snowsql', path: '../cookbooks/snowflake-snowsql'
 
 run_list(
+  'azure-cli',
   'snowflake-snowsql',
   'simple-packages::tflint',
   'simple-packages::postgresql',
