@@ -43,6 +43,8 @@ archive_file 'ksops_version_payload' do
   destination archive_destination_path
   mode '0755'
   not_if { ::File.exist?(version_binary_path) }
+  # A dry run doesn't download the archive, and archive_file fails without it.
+  not_if { Chef::Config[:why_run] && !::File.exist?(archive_file_path) }
   path archive_file_path
 end
 
@@ -52,6 +54,8 @@ remote_file 'ksops_version_copy' do
   group install_group
   mode '0755'
   not_if { ::File.exist?(version_binary_path) }
+  # Nor does a dry run extract it, so there is nothing to copy.
+  not_if { Chef::Config[:why_run] && !::File.exist?(::File.join(archive_destination_path, 'ksops')) }
   notifies :delete, 'directory[ksops_version_payload]', :immediately
   notifies :delete, 'file[ksops_version_archive]', :immediately
   path version_binary_path

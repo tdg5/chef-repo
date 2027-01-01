@@ -32,6 +32,8 @@ archive_file 'golang_version_payload' do
   group install_group
   mode '0755'
   not_if { ::File.exist?(version_install_path) }
+  # A dry run doesn't download the archive, and archive_file fails without it.
+  not_if { Chef::Config[:why_run] && !::File.exist?(archive_file_path) }
   notifies :delete, 'file[golang_version_archive]', :immediately
   owner install_username
   path archive_file_path
