@@ -52,6 +52,7 @@ run_list(
   'slack',
   'chrome',
   'macos-packages::android-file-transfer',
+  'macos-packages::stats',
   'simple-packages::firefox',
   'nvm'
 )
