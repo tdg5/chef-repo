@@ -21,7 +21,7 @@ Drawn 2026-12-31 from commit `e54846f`.
 | Container AppArmor profile | `kube-prep` | containerd, only if none is loaded | It is itself a copy of containerd's default (F4) |
 | UPS status | java (`ups::server`) | Nobody | Each `ups::client` follows it |
 | SMART self-test schedule | `smartd` cookbook, hour set per policy | Nobody | Metrics are exported by tdg5/infrastructure |
-| Cinc version | `bin/install-cinc.sh`, on first install | Nobody (F9) | CI pins its own |
+| Cinc version | `bin/install-cinc.sh`, which installs or upgrades to the versions it pins | Operator, who reruns it on each machine (F9) | CI pins the same Workstation |
 | Reboots | kured, in tdg5/infrastructure | Operator | None |
 
 "F" numbers refer to the [2026-12-31 review](reviews/2026-12-31.md).

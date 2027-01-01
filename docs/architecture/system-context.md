@@ -48,7 +48,7 @@ flowchart LR
 | Operator | Runs every pull, converge, join and live label change | `bin/run.sh`, `docs/k3s-cluster.md` |
 | tdg5/infrastructure | Owns everything in the cluster and the k3s version. Relies on this repository for node labels, taints, mount paths, the NFS export, open ports and the `runsc` runtime | `docs/k3s-cluster.md` "What lives where", `cookbooks/k3s/resources/node.rb` |
 | Chef Supermarket | Asked whenever a lock is rebuilt, even though most cookbooks are local | `bin/run.sh:35-44` |
-| omnitruck.cinc.sh | Cinc Workstation and Client, on first install | `bin/install-cinc.sh` |
+| omnitruck.cinc.sh | Cinc Workstation and Client, on first install or upgrade | `bin/install-cinc.sh` |
 | get.k3s.io | k3s, on first install | `bin/install-k3s-server.sh`, `bin/install-k3s-agent.sh` |
 | GitHub | Pull requests and CI, plus git repositories that recipes check out | `.github/workflows/`, `cookbooks/liquidprompt`, `cookbooks/vim_plugins` |
 | The router | Gives each node its reserved address, which its policy repeats as `node-ip` | `docs/k3s-cluster.md` |
